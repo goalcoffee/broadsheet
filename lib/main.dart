@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:broadsheet/core/custom_nav_drawer.dart';
-import 'package:broadsheet/core/custom_nav_rail.dart';
 
+import 'core/custom_nav_drawer.dart';
+import 'core/custom_nav_rail.dart';
 import 'core/theme.dart';
 import 'features/feeds/feed_home_screen.dart';
-import 'features/library/library_screen.dart';
 import 'features/library/library_provider.dart';
+import 'features/library/library_screen.dart';
+import 'services/storage_boxes.dart';
 
 // ==========================================
 // APP ENTRY POINT & THEME CONFIGURATION
@@ -16,6 +17,7 @@ import 'features/library/library_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
+  await StorageBoxes.init();
   runApp(const ProviderScope(child: RssReaderApp()));
 }
 
@@ -26,15 +28,23 @@ class RssReaderApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Watch user theme mode (system, light, dark) and typography theme preferences
     final currentTypography = ref.watch(typographyThemeProvider);
-  final currentColorTheme = ref.watch(colorThemeProvider);
-  final currentThemeMode = ref.watch(themeModeProvider);
+    final currentColorTheme = ref.watch(colorThemeProvider);
+    final currentThemeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
       title: 'Broadsheet',
       debugShowCheckedModeBanner: false,
-      themeMode: currentThemeMode, // ThemeMode.system, ThemeMode.light, or ThemeMode.dark
-  theme: AppTheme.getTheme(Brightness.light, currentTypography, colorTheme: currentColorTheme),
-  darkTheme: AppTheme.getTheme(Brightness.dark, currentTypography, colorTheme: currentColorTheme),
+      themeMode: currentThemeMode,
+      theme: AppTheme.getTheme(
+        Brightness.light,
+        currentTypography,
+        colorTheme: currentColorTheme,
+      ),
+      darkTheme: AppTheme.getTheme(
+        Brightness.dark,
+        currentTypography,
+        colorTheme: currentColorTheme,
+      ),
       home: const MainLayoutScreen(),
     );
   }

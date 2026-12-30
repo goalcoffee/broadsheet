@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
 
 class GalleryList extends StatelessWidget {
@@ -14,25 +15,32 @@ class GalleryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (categoryArticles.isEmpty) return const SizedBox.shrink();
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        bool isWide = constraints.maxWidth >= 700;
+        final bool isWide = constraints.maxWidth >= 700;
+        final int crossAxisCount = isWide ? 4 : 2;
+        final double cardWidth =
+            (constraints.maxWidth - (crossAxisCount - 1) * 16) / crossAxisCount;
+
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: isWide ? 4 : 2,
+            crossAxisCount: crossAxisCount,
             crossAxisSpacing: 16,
             mainAxisSpacing: 16,
             childAspectRatio: 0.9,
           ),
           itemCount: categoryArticles.length,
           itemBuilder: (context, index) {
+            final article = categoryArticles[index];
             return InkWell(
-              onTap: () => onArticleTap?.call(categoryArticles[index]),
-              child: categoryArticles[index].imageUrl.isNotEmpty
-                  ? GalleryPhotoCard(article: categoryArticles[index])
-                  : GalleryTextCard(article: categoryArticles[index]),
+              onTap: () => onArticleTap?.call(article),
+              child: article.imageUrl.isNotEmpty
+                  ? GalleryPhotoCard(article: article, cardWidth: cardWidth)
+                  : GalleryTextCard(article: article),
             );
           },
         );
@@ -43,8 +51,13 @@ class GalleryList extends StatelessWidget {
 
 class GalleryPhotoCard extends StatelessWidget {
   final FeedItem article;
+  final double cardWidth;
 
-  const GalleryPhotoCard({super.key, required this.article});
+  const GalleryPhotoCard({
+    super.key,
+    required this.article,
+    this.cardWidth = 240,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -55,19 +68,11 @@ class GalleryPhotoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Expanded ensures the image takes available space without overflowing
           Expanded(
-            child: Image.network(
-              article.imageUrl,
+            child: ArticleNetworkImage(
+              imageUrl: article.imageUrl,
               width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: Colors.grey.shade300,
-                child: const Icon(
-                  Icons.image_not_supported,
-                  color: Colors.grey,
-                ),
-              ),
+              logicalCacheWidth: cardWidth,
             ),
           ),
           Padding(
@@ -105,10 +110,7 @@ class GalleryTextCard extends StatelessWidget {
           article.title,
           maxLines: 5,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
         ),
       ),
     );

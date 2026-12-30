@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
-
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/http_client.dart';
+import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
-import '../../services/readability_helper.dart';
+import '../../services/article_extractor_service.dart';
+import '../library/library_provider.dart';
 
-class WebArticleView extends StatefulWidget {
+class WebArticleView extends ConsumerStatefulWidget {
   final FeedItem article;
 
   const WebArticleView({super.key, required this.article});
 
   @override
-  State<WebArticleView> createState() => _WebArticleViewState();
+  ConsumerState<WebArticleView> createState() => _WebArticleViewState();
 }
 
-class _WebArticleViewState extends State<WebArticleView> {
+class _WebArticleViewState extends ConsumerState<WebArticleView> {
   String _scrapedBody = '';
   bool _isLoading = true;
   String? _errorMessage;
@@ -29,245 +29,221 @@ class _WebArticleViewState extends State<WebArticleView> {
     super.initState();
     _validUrl = _resolveArticleUrl();
 
-    // Check if cached readability body is already available offline
-    if (widget.article.cachedReadabilityBody != null &&
-        widget.article.cachedReadabilityBody!.isNotEmpty) {
-      setState(() {
-        _scrapedBody = widget.article.cachedReadabilityBody!;
-        _isLoading = false;
-      });
+    final cachedBody = widget.article.cachedReadabilityBody;
+    if (cachedBody != null && cachedBody.isNotEmpty) {
+      _scrapedBody = cachedBody;
+      _isLoading = false;
     } else if (_validUrl != null) {
       _fetchWebArticle();
     } else {
-      setState(() {
-        _errorMessage = 'Invalid or missing article URL.';
-        _isLoading = false;
-      });
+      _errorMessage = 'Invalid or missing article URL.';
+      _isLoading = false;
     }
   }
 
   String? _resolveArticleUrl() {
     final candidate = widget.article.link;
-    if (candidate.startsWith('http://') || candidate.startsWith('https://')) {
+    if (ArticleExtractorService.isValidHttpUrl(candidate)) {
       return candidate;
     }
     return null;
   }
 
   Future<void> _fetchWebArticle() async {
-    try {
-      // 1. Try direct fetch with browser headers and local Readability extraction
-      final directResponse = await http
-          .get(
-            Uri.parse(_validUrl!),
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
+    final url = _validUrl;
+    if (url == null) return;
 
-      if (directResponse.statusCode == 200) {
-        final cleanedMarkdown = ReadabilityHelper.extractCleanMarkdown(
-          directResponse.body,
-        );
-        if (cleanedMarkdown.isNotEmpty) {
-          if (mounted) {
-            setState(() {
-              _scrapedBody = cleanedMarkdown;
-              _isLoading = false;
-            });
-          }
-          return;
-        }
-      }
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
-      // 2. Fallback to Jina Reader proxy if direct fetch is blocked or returns empty content
-      final proxyUrl = 'https://r.jina.ai/$_validUrl';
-      final proxyResponse = await http
-          .get(
-            Uri.parse(proxyUrl),
-            headers: {
-              'Accept': 'application/json',
-              'X-Engine': 'browser',
-              'X-Proxy': 'auto',
-            },
-          )
-          .timeout(const Duration(seconds: 15));
+    final client = ref.read(httpClientProvider);
+    final result = await ArticleExtractorService.extractArticle(client, url);
 
-      if (proxyResponse.statusCode == 200) {
-        final Map<String, dynamic> jsonResponse = jsonDecode(
-          proxyResponse.body,
-        );
-        final String markdownContent = jsonResponse['data']?['content'] ?? '';
+    if (!mounted) return;
 
-        if (mounted) {
-          setState(() {
-            _scrapedBody = markdownContent.trim();
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _errorMessage =
-                'Reader mode is blocked by this source (Code ${proxyResponse.statusCode})';
-            _isLoading = false;
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = 'Network error: $e';
-          _isLoading = false;
-        });
-      }
+    if (result.hasContent) {
+      final markdown = result.markdown!;
+      setState(() {
+        _scrapedBody = markdown;
+        _isLoading = false;
+      });
+      // Persist extracted article so future opens work offline instantly.
+      ref
+          .read(articlesProvider.notifier)
+          .cacheReadabilityBody(widget.article.id, markdown);
+    } else {
+      setState(() {
+        _errorMessage =
+            result.errorMessage ?? 'Unable to load article in reader view.';
+        _isLoading = false;
+      });
     }
   }
 
   Future<void> _openInBrowser() async {
-    if (_validUrl != null) {
-      final uri = Uri.parse(_validUrl!);
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+    final url = _validUrl;
+    if (url == null) return;
+    final uri = Uri.tryParse(url);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.public,
-                size: 14,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'WEB READER VIEW • ${widget.article.feed.toUpperCase()}',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.5,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            widget.article.title,
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.bold, height: 1.25),
-          ),
-          const Divider(height: 48, thickness: 1),
-          if (_isLoading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 48.0),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (_errorMessage != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32.0),
-                child: Column(
-                  children: [
-                    Text(
-                      _errorMessage!,
-                      style: const TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24.0, 16.0, 24.0, 108.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.public, size: 14, color: colorScheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'WEB READER VIEW • ${widget.article.feed.toUpperCase()}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.5,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
                     ),
-                    if (_validUrl != null) ...[
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              widget.article.title,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                height: 1.25,
+              ),
+            ),
+            const Divider(height: 48, thickness: 1),
+            if (_isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48.0),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (_errorMessage != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32.0),
+                  child: Column(
+                    children: [
+                      Text(
+                        _errorMessage!,
+                        style: TextStyle(color: colorScheme.error),
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: _openInBrowser,
-                        icon: const Icon(Icons.open_in_browser, size: 18),
-                        label: const Text('Open in External Browser'),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (_validUrl != null)
+                            OutlinedButton.icon(
+                              onPressed: _fetchWebArticle,
+                              icon: const Icon(Icons.refresh, size: 18),
+                              label: const Text('Retry'),
+                            ),
+                          if (_validUrl != null)
+                            ElevatedButton.icon(
+                              onPressed: _openInBrowser,
+                              icon: const Icon(Icons.open_in_browser, size: 18),
+                              label: const Text('Open in External Browser'),
+                            ),
+                        ],
                       ),
                     ],
-                  ],
-                ),
-              ),
-            )
-          else
-            MarkdownBody(
-              data: _scrapedBody,
-              selectable: true,
-              sizedImageBuilder: (config) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(vertical: 16.0),
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8.0),
                   ),
-                  child: Image.network(
-                    config.uri.toString(),
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return Container(
-                        height: 220,
-                        width: double.infinity,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            value: loadingProgress.expectedTotalBytes != null
-                                ? loadingProgress.cumulativeBytesLoaded /
-                                      (loadingProgress.expectedTotalBytes ?? 1)
-                                : null,
-                          ),
-                        ),
-                      );
-                    },
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
+                ),
+              )
+            else
+              MarkdownBody(
+                data: _scrapedBody,
+                selectable: true,
+                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                  p: theme.textTheme.bodyLarge?.copyWith(
+                    height: 1.7,
+                    letterSpacing: 0.3,
+                    fontSize: 16,
+                    color: colorScheme.onSurface,
+                  ),
+                  a: TextStyle(
+                    color: colorScheme.primary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+                sizedImageBuilder: (config) {
+                  return Container(
+                    margin: const EdgeInsets.symmetric(vertical: 16.0),
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8.0),
+                    ),
+                    child: ArticleNetworkImage(
+                      imageUrl: config.uri.toString(),
+                      fit: BoxFit.cover,
+                      logicalCacheWidth: 720,
+                      showLoadingIndicator: true,
+                      errorWidget: Container(
                         padding: const EdgeInsets.all(16.0),
-                        color: Theme.of(context).colorScheme.errorContainer
-                            .withValues(alpha: 0.3),
+                        color: colorScheme.errorContainer.withValues(
+                          alpha: 0.3,
+                        ),
                         child: Row(
                           children: [
                             Icon(
                               Icons.broken_image_outlined,
-                              color: Theme.of(context).colorScheme.error,
+                              color: colorScheme.error,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Text(
                               'Image unavailable',
                               style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+                                color: colorScheme.error,
                                 fontSize: 12,
                               ),
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                  );
+                },
+                onTapLink: (text, href, title) async {
+                  if (href != null && href.isNotEmpty) {
+                    final uri = Uri.tryParse(href);
+                    if (uri != null &&
+                        (uri.scheme == 'http' || uri.scheme == 'https') &&
+                        await canLaunchUrl(uri)) {
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
                       );
-                    },
-                  ),
-                );
-              },
-              onTapLink: (text, href, title) async {
-                if (href != null && href.isNotEmpty) {
-                  final uri = Uri.parse(href);
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
                   }
-                }
-              },
-            ),
-          const SizedBox(height: 60),
-        ],
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

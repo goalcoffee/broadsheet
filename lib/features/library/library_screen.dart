@@ -8,21 +8,20 @@ import 'library_provider.dart';
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
+  static const _availableLayouts = ['List', 'Gallery', 'Broadsheet', 'Magazine'];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final feeds = ref.watch(libraryProvider);
+    final categories = ref.watch(orderedCategoriesProvider);
     final libraryNotifier = ref.read(libraryProvider.notifier);
-    final bool isWide = MediaQuery.of(context).size.width >= 840;
-    const availableLayouts = ['List', 'Gallery', 'Broadsheet', 'Magazine'];
+    final bool isWide = MediaQuery.sizeOf(context).width >= 840;
+    final colorScheme = Theme.of(context).colorScheme;
 
     final Map<String, List<FeedSource>> groupedFeeds = {};
-    for (var feed in feeds) {
+    for (final feed in feeds) {
       groupedFeeds.putIfAbsent(feed.category, () => []).add(feed);
     }
-
-    final categories = libraryNotifier.categoryOrder
-        .where((cat) => groupedFeeds.containsKey(cat))
-        .toList();
 
     return Column(
       children: [
@@ -58,7 +57,7 @@ class LibraryScreen extends ConsumerWidget {
               ? [
                   IconButton(
                     icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () => showAddFeedDialog(context, ref),
+                    onPressed: () => showAddFeedDialog(context),
                     tooltip: 'Add Feed',
                   ),
                 ]
@@ -76,42 +75,34 @@ class LibraryScreen extends ConsumerWidget {
                     child: ReorderableListView.builder(
                       padding: const EdgeInsets.all(16.0),
                       itemCount: categories.length,
-                      onReorder: (oldIndex, newIndex) {
+                      onReorderItem: (oldIndex, newIndex) {
                         libraryNotifier.reorderCategories(oldIndex, newIndex);
                       },
                       itemBuilder: (context, index) {
                         final category = categories[index];
-                        final categoryFeeds = groupedFeeds[category]!;
+                        final categoryFeeds = groupedFeeds[category] ?? const [];
                         final currentLayout = libraryNotifier
                             .getLayoutForCategory(category);
 
-                        // Key must be directly on the widget returned by itemBuilder
                         return Card(
                           key: ValueKey(category),
                           margin: const EdgeInsets.only(bottom: 12),
-                          shape: Border(),
+                          shape: const Border(),
                           elevation: 0,
                           child: ExpansionTile(
                             leading: ReorderableDragStartListener(
                               index: index,
-                              child: const Icon(
+                              child: Icon(
                                 Icons.drag_handle,
-                                color: Colors.grey,
+                                color: colorScheme.outline,
                               ),
                             ),
-                            title: Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    category,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            title: Text(
+                              category,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
                             subtitle: Row(
                               children: [
@@ -130,9 +121,7 @@ class LibraryScreen extends ConsumerWidget {
                                     );
                                   },
                                   itemBuilder: (BuildContext context) {
-                                    return availableLayouts.map((
-                                      String layout,
-                                    ) {
+                                    return _availableLayouts.map((layout) {
                                       return PopupMenuItem<String>(
                                         value: layout,
                                         child: Text(
@@ -152,30 +141,24 @@ class LibraryScreen extends ConsumerWidget {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primaryContainer,
+                                      color: colorScheme.primaryContainer,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        // Layout indicator icon added here
                                         Icon(
                                           Icons.dashboard_outlined,
                                           size: 14,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onPrimaryContainer,
+                                          color: colorScheme.onPrimaryContainer,
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           currentLayout,
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onPrimaryContainer,
+                                            color:
+                                                colorScheme.onPrimaryContainer,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -183,9 +166,7 @@ class LibraryScreen extends ConsumerWidget {
                                         Icon(
                                           Icons.arrow_drop_down,
                                           size: 16,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onPrimaryContainer,
+                                          color: colorScheme.onPrimaryContainer,
                                         ),
                                       ],
                                     ),
@@ -195,8 +176,7 @@ class LibraryScreen extends ConsumerWidget {
                             ),
                             children: categoryFeeds.map((feed) {
                               return ListTile(
-                                onTap: () =>
-                                    showEditFeedDialog(context, ref, feed),
+                                onTap: () => showEditFeedDialog(context, feed),
                                 title: Text(
                                   feed.title,
                                   style: const TextStyle(
@@ -206,23 +186,22 @@ class LibraryScreen extends ConsumerWidget {
                                 ),
                                 subtitle: Text(
                                   feed.url,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey.shade600,
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                                 trailing: IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
-                                    color: Colors.red,
+                                    color: colorScheme.error,
                                   ),
                                   onPressed: () {
                                     ref
                                         .read(libraryProvider.notifier)
                                         .deleteFeed(feed.id);
-                                    ref
-                                        .read(articlesProvider.notifier)
-                                        .refreshArticles();
                                   },
                                   tooltip: 'Delete Feed',
                                 ),
