@@ -1,5 +1,6 @@
 import 'package:broadsheet/core/custom_nav_rail.dart';
 import 'package:broadsheet/core/theme.dart';
+import 'package:broadsheet/features/feeds/category_feed_screen.dart';
 import 'package:broadsheet/features/feeds/feed_home_screen.dart';
 import 'package:broadsheet/features/layouts/broadsheet.dart';
 import 'package:broadsheet/features/layouts/gallery.dart';
@@ -716,6 +717,143 @@ void main() {
       ]);
     });
   });
+
+  group('Production readiness & resilience', () {
+    test('FeedItem.fromJson tolerates malformed dates and missing fields', () {
+      final item = FeedItem.fromJson({
+        'id': 42,
+        'title': '',
+        'publishedAt': 'not-a-valid-date',
+        'isCached': 'yes',
+      });
+
+      expect(item.id, '42');
+      expect(item.title, 'Untitled Article');
+      expect(item.category, 'General');
+      expect(item.isCached, isTrue);
+      expect(item.publishedAt, isA<DateTime>());
+    });
+
+    test('SyncResult formats offline, partial failure, and clean messages', () {
+      const offlineWithCache = SyncResult(
+        fetchedFeedCount: 0,
+        failedFeedCount: 3,
+        fetchedArticleCount: 0,
+        totalCachedArticles: 24,
+      );
+      expect(
+        offlineWithCache.toStatusMessage(),
+        'Offline or feeds unreachable — showing 24 cached articles.',
+      );
+
+      const partialFailure = SyncResult(
+        fetchedFeedCount: 2,
+        failedFeedCount: 1,
+        fetchedArticleCount: 18,
+        totalCachedArticles: 40,
+      );
+      expect(
+        partialFailure.toStatusMessage(),
+        'Updated 18 articles (1 feed unreachable).',
+      );
+
+      const allGood = SyncResult(
+        fetchedFeedCount: 3,
+        failedFeedCount: 0,
+        fetchedArticleCount: 30,
+        totalCachedArticles: 45,
+      );
+      expect(allGood.toStatusMessage(), 'Updated 30 articles.');
+    });
+
+    test('LibraryNotifier.normalizeUrl adds https scheme and trims slash', () {
+      expect(
+        LibraryNotifier.normalizeUrl('  example.com/rss/  '),
+        'https://example.com/rss',
+      );
+      expect(
+        LibraryNotifier.normalizeUrl('http://legacy.example.org/feed.xml'),
+        'http://legacy.example.org/feed.xml',
+      );
+      expect(LibraryNotifier.normalizeUrl('   '), '');
+    });
+
+    test('LayoutCapacityHelper.canonicalWidthBucket snaps to breakpoints', () {
+      expect(LayoutCapacityHelper.canonicalWidthBucket(360), 0);
+      expect(LayoutCapacityHelper.canonicalWidthBucket(720), 700);
+      expect(LayoutCapacityHelper.canonicalWidthBucket(780), 768);
+      expect(LayoutCapacityHelper.canonicalWidthBucket(1080), 800);
+    });
+
+    testWidgets('CategoryFeedScreen renders lazily with CustomScrollView', (
+      WidgetTester tester,
+    ) async {
+      final manyArticles = [
+        for (int i = 0; i < 40; i++)
+          _makeArticle(
+            id: 'cat$i',
+            feed: 'World Wire',
+            category: 'World News',
+            publishedAt: DateTime.utc(2026, 5, 1, 0, i),
+          ),
+      ];
+
+      for (final layout in const ['Broadsheet', 'Magazine', 'Gallery', 'List']) {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              libraryProvider.overrideWith(
+                () => _FixedLibraryNotifier(
+                  LibraryState(
+                    feeds: [
+                      FeedSource(
+                        id: '1',
+                        url: 'https://example.com/feeds/World Wire.xml',
+                        title: 'World Wire',
+                        category: 'World News',
+                      ),
+                    ],
+                    categoryOrder: const ['World News'],
+                    categoryLayouts: {'World News': layout},
+                  ),
+                ),
+              ),
+              articlesProvider.overrideWith(
+                () => _FixedArticlesNotifier(manyArticles),
+              ),
+              isRefreshingProvider.overrideWith(_FakeRefreshNotifier.new),
+            ],
+            child: const MaterialApp(
+              home: CategoryFeedScreen(category: 'World News'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CustomScrollView), findsOneWidget);
+        expect(find.text('40 Stories'), findsOneWidget);
+        expect(find.text('Headline cat0'), findsOneWidget);
+      }
+    });
+  });
+}
+
+class _FixedLibraryNotifier extends LibraryNotifier {
+  final LibraryState _fixedState;
+
+  _FixedLibraryNotifier(this._fixedState);
+
+  @override
+  LibraryState build() => _fixedState;
+}
+
+class _FixedArticlesNotifier extends ArticlesNotifier {
+  final List<FeedItem> _items;
+
+  _FixedArticlesNotifier(this._items);
+
+  @override
+  Future<List<FeedItem>> build() async => _items;
 }
 
 class _FakeCacheManager extends Fake implements BaseCacheManager {

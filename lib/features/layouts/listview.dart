@@ -12,6 +12,58 @@ class SimpleArticlesList extends StatelessWidget {
     this.onArticleTap,
   });
 
+  /// Builds lazy slivers for full-category scrolling without `shrinkWrap`.
+  static List<Widget> buildSlivers(
+    BuildContext context, {
+    required List<FeedItem> categoryArticles,
+    required double maxWidth,
+    void Function(FeedItem)? onArticleTap,
+  }) {
+    if (categoryArticles.isEmpty) return const [];
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
+    final bool isWide = maxWidth >= 700;
+
+    if (isWide) {
+      return [
+        SliverGrid(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 28,
+            mainAxisSpacing: 24,
+            mainAxisExtent: 156,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _buildArticleItemStatic(
+              context,
+              categoryArticles[index],
+              isGridCell: true,
+              onArticleTap: onArticleTap,
+            ),
+            childCount: categoryArticles.length,
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverList.separated(
+        itemCount: categoryArticles.length,
+        separatorBuilder: (_, _) => Divider(height: 28, color: outlineColor),
+        itemBuilder: (context, index) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4.0),
+          child: _buildArticleItemStatic(
+            context,
+            categoryArticles[index],
+            isGridCell: false,
+            onArticleTap: onArticleTap,
+          ),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (categoryArticles.isEmpty) return const SizedBox.shrink();
@@ -35,10 +87,11 @@ class SimpleArticlesList extends StatelessWidget {
             ),
             itemCount: categoryArticles.length,
             itemBuilder: (context, index) {
-              return _buildArticleItem(
+              return _buildArticleItemStatic(
                 context,
                 categoryArticles[index],
                 isGridCell: true,
+                onArticleTap: onArticleTap,
               );
             },
           );
@@ -52,10 +105,11 @@ class SimpleArticlesList extends StatelessWidget {
           itemBuilder: (context, index) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 4.0),
-              child: _buildArticleItem(
+              child: _buildArticleItemStatic(
                 context,
                 categoryArticles[index],
                 isGridCell: false,
+                onArticleTap: onArticleTap,
               ),
             );
           },
@@ -64,10 +118,11 @@ class SimpleArticlesList extends StatelessWidget {
     );
   }
 
-  Widget _buildArticleItem(
+  static Widget _buildArticleItemStatic(
     BuildContext context,
     FeedItem article, {
     required bool isGridCell,
+    void Function(FeedItem)? onArticleTap,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 

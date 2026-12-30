@@ -57,7 +57,7 @@ class _FeedEditorDialogState extends ConsumerState<_FeedEditorDialog> {
     _categoryFocusNode = FocusNode();
     _selectedReadingMode = feed?.readingMode ?? ReadingMode.feed;
 
-    final currentFeeds = ref.read(libraryProvider);
+    final currentFeeds = ref.read(libraryProvider).feeds;
     final existingCategories = currentFeeds.map((f) => f.category).toSet();
     _allCategories = {..._defaultCategories, ...existingCategories}.toList()
       ..sort();
@@ -76,7 +76,7 @@ class _FeedEditorDialogState extends ConsumerState<_FeedEditorDialog> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final title = _titleController.text.trim();
-    final url = _urlController.text.trim();
+    final url = LibraryNotifier.normalizeUrl(_urlController.text);
     final category = _categoryController.text.trim();
     final notifier = ref.read(libraryProvider.notifier);
 
@@ -154,11 +154,22 @@ class _FeedEditorDialogState extends ConsumerState<_FeedEditorDialog> {
                           hintText: 'https://example.com/rss',
                         ),
                         validator: (value) {
-                          final trimmed = value?.trim() ?? '';
+                          final normalized = LibraryNotifier.normalizeUrl(
+                            value ?? '',
+                          );
                           if (!ArticleExtractorService.isValidHttpUrl(
-                            trimmed,
+                            normalized,
                           )) {
                             return 'Enter a valid http:// or https:// URL.';
+                          }
+                          final isDuplicate = ref
+                              .read(libraryProvider.notifier)
+                              .hasDuplicateUrl(
+                                normalized,
+                                excludeFeedId: widget.existingFeed?.id,
+                              );
+                          if (isDuplicate) {
+                            return 'You are already subscribed to this feed URL.';
                           }
                           return null;
                         },

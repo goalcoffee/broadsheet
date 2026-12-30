@@ -14,6 +14,39 @@ class GalleryList extends StatelessWidget {
     this.onArticleTap,
   });
 
+  /// Builds a lazy `SliverGrid` for full-category scrolling without `shrinkWrap`.
+  static List<Widget> buildSlivers({
+    required List<FeedItem> categoryArticles,
+    required double maxWidth,
+    void Function(FeedItem)? onArticleTap,
+  }) {
+    if (categoryArticles.isEmpty) return const [];
+
+    final bool isWide = maxWidth >= 700;
+    final int crossAxisCount = isWide ? 4 : 2;
+    final double cardWidth =
+        (maxWidth - (crossAxisCount - 1) * 16) / crossAxisCount;
+
+    return [
+      SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+          childAspectRatio: 0.9,
+        ),
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final article = categoryArticles[index];
+          return _AdaptiveGalleryCard(
+            article: article,
+            cardWidth: cardWidth,
+            onTap: () => onArticleTap?.call(article),
+          );
+        }, childCount: categoryArticles.length),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (categoryArticles.isEmpty) return const SizedBox.shrink();

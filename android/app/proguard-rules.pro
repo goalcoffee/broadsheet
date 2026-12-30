@@ -8,4 +8,7 @@
 
 # Keep Flutter Android embedding annotations and entry points
 -dontwarn io.flutter.embedding.**
--ignorewarnings
+
+# Optional compile-only annotations referenced by transitive Android libraries
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**

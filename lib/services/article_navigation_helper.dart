@@ -14,7 +14,7 @@ class ArticleNavigationHelper {
     FeedItem article,
   ) async {
     // 1. Look up the parent feed configuration
-    final feeds = ref.read(libraryProvider);
+    final feeds = ref.read(libraryProvider).feeds;
     final parentFeed = feeds.firstWhere(
       (f) => f.url == article.feedUrl || f.title == article.feed,
       orElse: () => FeedSource(

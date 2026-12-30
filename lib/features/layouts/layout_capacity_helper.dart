@@ -9,6 +9,21 @@ class LayoutCapacityHelper {
   static const double magazineWideBreakpoint = 768;
   static const double broadsheetWideBreakpoint = 800;
 
+  /// Snaps [availableWidth] to the discrete responsive breakpoint bucket used
+  /// by layouts so memoized providers do not invalidate on sub-breakpoint resizes.
+  static double canonicalWidthBucket(double availableWidth) {
+    if (availableWidth >= broadsheetWideBreakpoint) {
+      return broadsheetWideBreakpoint;
+    }
+    if (availableWidth >= magazineWideBreakpoint) {
+      return magazineWideBreakpoint;
+    }
+    if (availableWidth >= listWideBreakpoint) {
+      return listWideBreakpoint;
+    }
+    return 0;
+  }
+
   /// Target number of articles to display for a given [layout] and
   /// [availableWidth] on Today's Edition.
   static int targetArticleCount({

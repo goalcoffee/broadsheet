@@ -17,7 +17,8 @@ class LibraryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final feeds = ref.watch(libraryProvider);
+    final library = ref.watch(libraryProvider);
+    final feeds = library.feeds;
     final categories = ref.watch(orderedCategoriesProvider);
     final libraryNotifier = ref.read(libraryProvider.notifier);
     final bool isWide = MediaQuery.sizeOf(context).width >= 840;
@@ -85,9 +86,11 @@ class LibraryScreen extends ConsumerWidget {
                       },
                       itemBuilder: (context, index) {
                         final category = categories[index];
-                        final categoryFeeds = groupedFeeds[category] ?? const [];
-                        final currentLayout = libraryNotifier
-                            .getLayoutForCategory(category);
+                        final categoryFeeds =
+                            groupedFeeds[category] ?? const [];
+                        final currentLayout = library.layoutForCategory(
+                          category,
+                        );
 
                         return Card(
                           key: ValueKey(category),
@@ -208,10 +211,30 @@ class LibraryScreen extends ConsumerWidget {
                                     Icons.delete_outline,
                                     color: colorScheme.error,
                                   ),
-                                  onPressed: () {
-                                    ref
+                                  onPressed: () async {
+                                    await ref
                                         .read(libraryProvider.notifier)
                                         .deleteFeed(feed.id);
+                                    if (!context.mounted) return;
+                                    final messenger = ScaffoldMessenger.of(
+                                      context,
+                                    );
+                                    messenger.hideCurrentSnackBar();
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Removed "${feed.title}".',
+                                        ),
+                                        action: SnackBarAction(
+                                          label: 'Undo',
+                                          onPressed: () {
+                                            ref
+                                                .read(libraryProvider.notifier)
+                                                .restoreFeed(feed);
+                                          },
+                                        ),
+                                      ),
+                                    );
                                   },
                                   tooltip: 'Delete Feed',
                                 ),

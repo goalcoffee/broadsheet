@@ -1,4 +1,8 @@
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -16,9 +20,71 @@ import 'services/storage_boxes.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Enable edge-to-edge rendering cleanly on Android 15/16 (targetSdk 36).
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugPrint('Uncaught Flutter error: ${details.exceptionAsString()}');
+  };
+
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    debugPrint('Uncaught platform error: $error\n$stack');
+    return true;
+  };
+
+  if (kReleaseMode) {
+    ErrorWidget.builder = (FlutterErrorDetails details) {
+      return const _CalmErrorFallback();
+    };
+  }
+
   await Hive.initFlutter();
   await StorageBoxes.init();
   runApp(const ProviderScope(child: RssReaderApp()));
+}
+
+class _CalmErrorFallback extends StatelessWidget {
+  const _CalmErrorFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF3F0DF),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Icon(
+                Icons.article_outlined,
+                size: 40,
+                color: Color(0xFF5C4B3B),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Something went wrong displaying this section.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1F1C18),
+                ),
+              ),
+              SizedBox(height: 6),
+              Text(
+                'Try navigating back or refreshing your feeds.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: Color(0xFF5C544B)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class RssReaderApp extends ConsumerWidget {
@@ -45,6 +111,23 @@ class RssReaderApp extends ConsumerWidget {
         currentTypography,
         colorTheme: currentColorTheme,
       ),
+      builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
+        );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const MainLayoutScreen(),
     );
   }
