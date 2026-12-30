@@ -15,8 +15,10 @@ import 'package:broadsheet/features/reader/reader_markdown_style.dart';
 import 'package:broadsheet/models/feed_item.dart';
 import 'package:broadsheet/models/feed_source.dart';
 import 'package:broadsheet/services/article_extractor_service.dart';
+import 'package:broadsheet/services/image_cache_service.dart';
 import 'package:broadsheet/services/readability_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -671,7 +673,81 @@ void main() {
       },
     );
   });
+
+  group('ImageCacheService', () {
+    test('extractMarkdownImageUrls extracts unique valid http(s) URLs', () {
+      const md = '''
+# Story
+![Hero](https://example.com/hero.jpg)
+![Duplicate](https://example.com/hero.jpg)
+![Inline](http://example.com/diagram.png)
+![Ignored](data:image/png;base64,abc)
+![Third](https://example.com/third.webp)
+''';
+
+      expect(
+        ImageCacheService.extractMarkdownImageUrls(md, maxCount: 2),
+        [
+          'https://example.com/hero.jpg',
+          'http://example.com/diagram.png',
+        ],
+      );
+    });
+
+    test('precacheUrls skips cached entries, deduplicates, and filters invalid URLs', () async {
+      final fakeManager = _FakeCacheManager(
+        alreadyCached: {'https://example.com/cached.jpg'},
+      );
+
+      await ImageCacheService.precacheUrls(
+        [
+          'https://example.com/cached.jpg',
+          'https://example.com/new1.jpg',
+          'https://example.com/new1.jpg',
+          'not-a-url',
+          'https://example.com/new2.jpg',
+        ],
+        manager: fakeManager,
+      );
+
+      expect(fakeManager.downloadedUrls, [
+        'https://example.com/new1.jpg',
+        'https://example.com/new2.jpg',
+      ]);
+    });
+  });
 }
+
+class _FakeCacheManager extends Fake implements BaseCacheManager {
+  final Set<String> alreadyCached;
+  final List<String> downloadedUrls = [];
+
+  _FakeCacheManager({this.alreadyCached = const {}});
+
+  @override
+  Future<FileInfo?> getFileFromCache(
+    String key, {
+    bool ignoreMemCache = false,
+  }) async {
+    if (alreadyCached.contains(key)) {
+      return _FakeFileInfo();
+    }
+    return null;
+  }
+
+  @override
+  Future<FileInfo> downloadFile(
+    String url, {
+    String? key,
+    Map<String, String>? authHeaders,
+    bool force = false,
+  }) async {
+    downloadedUrls.add(url);
+    return _FakeFileInfo();
+  }
+}
+
+class _FakeFileInfo extends Fake implements FileInfo {}
 
 class _FakeRefreshNotifier extends RefreshNotifier {
   @override

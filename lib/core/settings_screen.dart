@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/library/library_provider.dart';
+import '../services/image_cache_service.dart';
 import '../services/storage_boxes.dart';
 import 'theme.dart';
 
@@ -13,9 +14,9 @@ class SettingsScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear Article Cache'),
+        title: const Text('Clear Offline Cache'),
         content: const Text(
-          'This will remove all downloaded offline articles. They will be re-fetched upon your next sync.',
+          'This will remove all downloaded offline articles and cached images. They will be re-fetched upon your next sync.',
         ),
         actions: [
           TextButton(
@@ -31,12 +32,17 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      await StorageBoxes.articles.clear();
+      await Future.wait([
+        StorageBoxes.articles.clear(),
+        ImageCacheService.clearCache(),
+      ]);
       ref.invalidate(articlesProvider);
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Article cache cleared successfully.')),
+          const SnackBar(
+            content: Text('Offline articles and cached images cleared.'),
+          ),
         );
       }
     }
@@ -54,6 +60,7 @@ class SettingsScreen extends ConsumerWidget {
     final textSize = ref.watch(readerTextSizeProvider);
     final lineSpacing = ref.watch(readerLineSpacingProvider);
     final dimImages = ref.watch(dimImagesInDarkModeProvider);
+    final precacheImages = ref.watch(precacheImagesForOfflineProvider);
 
     // Watch articlesProvider so cached article count stays live.
     ref.watch(articlesProvider);
@@ -433,11 +440,26 @@ class SettingsScreen extends ConsumerWidget {
               Text('STORAGE & DATA', style: sectionHeaderStyle),
               const SizedBox(height: 12),
 
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Pre-cache images for offline reading'),
+                subtitle: const Text(
+                  'Download article photos in the background during sync',
+                ),
+                value: precacheImages,
+                onChanged: (value) {
+                  ref
+                      .read(precacheImagesForOfflineProvider.notifier)
+                      .setPrecacheImages(value);
+                },
+              ),
+              const Divider(),
+
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Clear Article Cache'),
+                title: const Text('Clear Offline Cache'),
                 subtitle: Text(
-                  '$cachedArticleCount cached articles stored locally',
+                  '$cachedArticleCount cached articles + saved images',
                 ),
                 trailing: OutlinedButton(
                   onPressed: () => _clearCache(context, ref),
