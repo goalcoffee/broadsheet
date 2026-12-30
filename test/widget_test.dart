@@ -1,12 +1,16 @@
+import 'package:broadsheet/core/custom_nav_rail.dart';
 import 'package:broadsheet/features/feeds/feed_home_screen.dart';
 import 'package:broadsheet/features/layouts/broadsheet.dart';
+import 'package:broadsheet/features/layouts/layout_capacity_helper.dart';
 import 'package:broadsheet/features/library/feed_parser_helper.dart';
+import 'package:broadsheet/features/library/library_provider.dart';
 import 'package:broadsheet/features/library/opml_helper.dart';
 import 'package:broadsheet/models/feed_item.dart';
 import 'package:broadsheet/models/feed_source.dart';
 import 'package:broadsheet/services/article_extractor_service.dart';
 import 'package:broadsheet/services/readability_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 FeedItem _makeArticle({
@@ -218,4 +222,180 @@ void main() {
       expect(find.text('Headline only1'), findsOneWidget);
     });
   });
+
+  group('LayoutCapacityHelper', () {
+    test('picks complete-row target counts for wide and narrow layouts', () {
+      expect(
+        LayoutCapacityHelper.targetArticleCount(
+          layout: 'List',
+          availableWidth: 900,
+        ),
+        12,
+      );
+      expect(
+        LayoutCapacityHelper.targetArticleCount(
+          layout: 'Gallery',
+          availableWidth: 900,
+        ),
+        12,
+      );
+      expect(
+        LayoutCapacityHelper.targetArticleCount(
+          layout: 'Gallery',
+          availableWidth: 400,
+        ),
+        10,
+      );
+      expect(
+        LayoutCapacityHelper.targetArticleCount(
+          layout: 'Broadsheet',
+          availableWidth: 900,
+        ),
+        12,
+      );
+      expect(
+        LayoutCapacityHelper.targetArticleCount(
+          layout: 'Magazine',
+          availableWidth: 900,
+        ),
+        11,
+      );
+    });
+
+    test('trims partial trailing rows while keeping undersized categories', () {
+      final tenWithImage = [
+        _makeArticle(
+          id: 'img0',
+          feed: 'Feed A',
+          imageUrl: 'https://example.com/1.jpg',
+        ),
+        for (int i = 1; i < 10; i++) _makeArticle(id: 'a$i', feed: 'Feed A'),
+      ];
+
+      expect(
+        LayoutCapacityHelper.trimToCompleteRows(
+          tenWithImage,
+          layout: 'Gallery',
+          availableWidth: 900,
+        ).length,
+        8,
+      );
+      expect(
+        LayoutCapacityHelper.trimToCompleteRows(
+          tenWithImage,
+          layout: 'List',
+          availableWidth: 900,
+        ).length,
+        9,
+      );
+      expect(
+        LayoutCapacityHelper.trimToCompleteRows(
+          tenWithImage,
+          layout: 'Magazine',
+          availableWidth: 900,
+        ).length,
+        8,
+      );
+      expect(
+        LayoutCapacityHelper.trimToCompleteRows(
+          tenWithImage,
+          layout: 'Broadsheet',
+          availableWidth: 900,
+        ).length,
+        9,
+      );
+
+      // Categories with fewer than 1 row keep all articles.
+      final twoArticles = tenWithImage.sublist(0, 2);
+      expect(
+        LayoutCapacityHelper.trimToCompleteRows(
+          twoArticles,
+          layout: 'Gallery',
+          availableWidth: 900,
+        ).length,
+        2,
+      );
+    });
+
+    test('getBalancedCategoryArticles fills wide Gallery with 12 articles', () {
+      final articles = [
+        for (int i = 0; i < 15; i++)
+          _makeArticle(
+            id: 'g$i',
+            feed: i.isEven ? 'Feed A' : 'Feed B',
+            publishedAt: DateTime.utc(2026, 2, 1, i),
+          ),
+      ];
+
+      final balanced = FeedHomeScreen.getBalancedCategoryArticles(
+        articles,
+        'World News',
+        layout: 'Gallery',
+        availableWidth: 900,
+      );
+
+      expect(balanced.length, 12);
+    });
+  });
+
+  group('CustomNavRail icon alignment', () {
+    testWidgets('centers all icons horizontally when collapsed', (
+      WidgetTester tester,
+    ) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        duration: const Duration(milliseconds: 200),
+      );
+      addTearDown(controller.dispose);
+      final widthAnimation = Tween<double>(begin: 72, end: 250).animate(
+        controller,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            orderedCategoriesProvider.overrideWithValue(const ['World News']),
+            isRefreshingProvider.overrideWith(_FakeRefreshNotifier.new),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: CustomNavRail(
+                currentIndex: 0,
+                onIndexChanged: (_) {},
+                isSidebarExpanded: false,
+                sidebarController: controller,
+                widthAnimation: widthAnimation,
+                onToggleSidebar: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final menuCenterX = tester.getCenter(find.byIcon(Icons.menu)).dx;
+      final editionCenterX = tester
+          .getCenter(find.byIcon(Icons.article_outlined))
+          .dx;
+      final libraryCenterX = tester
+          .getCenter(find.byIcon(Icons.folder_outlined))
+          .dx;
+      final settingsCenterX = tester
+          .getCenter(find.byIcon(Icons.settings_outlined))
+          .dx;
+      final refreshCenterX = tester
+          .getCenter(find.byIcon(Icons.refresh_outlined))
+          .dx;
+
+      expect(menuCenterX, closeTo(36.0, 0.5));
+      expect(editionCenterX, closeTo(36.0, 0.5));
+      expect(libraryCenterX, closeTo(36.0, 0.5));
+      expect(settingsCenterX, closeTo(36.0, 0.5));
+      expect(refreshCenterX, closeTo(36.0, 0.5));
+    });
+  });
+}
+
+class _FakeRefreshNotifier extends RefreshNotifier {
+  @override
+  bool build() => false;
 }

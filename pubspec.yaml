@@ -66,17 +66,15 @@ flutter_launcher_icons:
   android: "launcher_icon"
   adaptive_icon_background: "#F3F0DF"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
-  
-  ios: true
+  adaptive_icon_monochrome: "assets/icon/icon_foreground.png"
+
+  ios: false
   web:
-    generate: true
-    image_path: "assets/icon/icon.png"
+    generate: false
   windows:
-    generate: true
-    image_path: "assets/icon/icon.png"
+    generate: false
   macos:
-    generate: true
-    image_path: "assets/icon/icon.png"
+    generate: false
 
 # The following section is specific to Flutter packages.
 flutter:
