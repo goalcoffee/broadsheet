@@ -16,12 +16,24 @@ void showReaderAppearanceSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (context) => const _ReaderAppearanceSheet(),
+    builder: (context) => const ReaderAppearanceSheet(),
   );
 }
 
-class _ReaderAppearanceSheet extends ConsumerWidget {
-  const _ReaderAppearanceSheet();
+class ReaderAppearanceSheet extends ConsumerWidget {
+  const ReaderAppearanceSheet({super.key});
+
+  Widget _segmentLabel(String text) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,11 +45,23 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
     final brightness = Theme.of(context).brightness;
     final colorScheme = Theme.of(context).colorScheme;
 
-    final labelStyle = TextStyle(
+    final sectionLabelStyle = TextStyle(
       fontSize: 10,
       letterSpacing: 1.5,
       fontWeight: FontWeight.bold,
       color: colorScheme.outline,
+    );
+
+    final controlLabelStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: colorScheme.onSurfaceVariant,
+    );
+
+    const compactSegmentStyle = ButtonStyle(
+      visualDensity: VisualDensity.compact,
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6)),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
 
     return SafeArea(
@@ -47,127 +71,97 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('READING APPEARANCE', style: labelStyle),
-                const SizedBox(height: 16),
+                Text('READING APPEARANCE', style: sectionLabelStyle),
+                const SizedBox(height: 14),
 
                 // --- Text Size ---
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 88,
-                      child: Text(
-                        'Text Size',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
+                Text('Text Size', style: controlLabelStyle),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ReaderTextSize>(
+                    showSelectedIcon: false,
+                    style: compactSegmentStyle,
+                    segments: [
+                      for (final size in ReaderTextSize.values)
+                        ButtonSegment(
+                          value: size,
+                          label: _segmentLabel(size.label),
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      child: SegmentedButton<ReaderTextSize>(
-                        showSelectedIcon: false,
-                        segments: [
-                          for (final size in ReaderTextSize.values)
-                            ButtonSegment(value: size, label: Text(size.label)),
-                        ],
-                        selected: {textSize},
-                        onSelectionChanged: (selection) {
-                          ref
-                              .read(readerTextSizeProvider.notifier)
-                              .setTextSize(selection.first);
-                        },
-                      ),
-                    ),
-                  ],
+                    ],
+                    selected: {textSize},
+                    onSelectionChanged: (selection) {
+                      ref
+                          .read(readerTextSizeProvider.notifier)
+                          .setTextSize(selection.first);
+                    },
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
 
                 // --- Line Spacing ---
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 88,
-                      child: Text(
-                        'Spacing',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
+                Text('Line Spacing', style: controlLabelStyle),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ReaderLineSpacing>(
+                    showSelectedIcon: false,
+                    style: compactSegmentStyle,
+                    segments: [
+                      for (final spacing in ReaderLineSpacing.values)
+                        ButtonSegment(
+                          value: spacing,
+                          label: _segmentLabel(spacing.label),
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      child: SegmentedButton<ReaderLineSpacing>(
-                        showSelectedIcon: false,
-                        segments: [
-                          for (final spacing in ReaderLineSpacing.values)
-                            ButtonSegment(
-                              value: spacing,
-                              label: Text(spacing.label),
-                            ),
-                        ],
-                        selected: {lineSpacing},
-                        onSelectionChanged: (selection) {
-                          ref
-                              .read(readerLineSpacingProvider.notifier)
-                              .setLineSpacing(selection.first);
-                        },
-                      ),
-                    ),
-                  ],
+                    ],
+                    selected: {lineSpacing},
+                    onSelectionChanged: (selection) {
+                      ref
+                          .read(readerLineSpacingProvider.notifier)
+                          .setLineSpacing(selection.first);
+                    },
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
 
                 // --- Light / Dark / System ---
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 88,
-                      child: Text(
-                        'Mode',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colorScheme.onSurface,
-                        ),
+                Text('Theme Mode', style: controlLabelStyle),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    style: compactSegmentStyle,
+                    segments: [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: _segmentLabel('System'),
                       ),
-                    ),
-                    Expanded(
-                      child: SegmentedButton<ThemeMode>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            label: Text('System'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            label: Text('Light'),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            label: Text('Dark'),
-                          ),
-                        ],
-                        selected: {themeMode},
-                        onSelectionChanged: (selection) {
-                          ref
-                              .read(themeModeProvider.notifier)
-                              .setThemeMode(selection.first);
-                        },
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: _segmentLabel('Light'),
                       ),
-                    ),
-                  ],
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: _segmentLabel('Dark'),
+                      ),
+                    ],
+                    selected: {themeMode},
+                    onSelectionChanged: (selection) {
+                      ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(selection.first);
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 20),
-                Text('PALETTE', style: labelStyle),
+                Text('PALETTE', style: sectionLabelStyle),
                 const SizedBox(height: 10),
                 SizedBox(
                   height: 62,
@@ -251,7 +245,7 @@ class _ReaderAppearanceSheet extends ConsumerWidget {
                 ),
 
                 const SizedBox(height: 18),
-                Text('TYPOGRAPHY', style: labelStyle),
+                Text('TYPOGRAPHY', style: sectionLabelStyle),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,

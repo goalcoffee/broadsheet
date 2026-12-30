@@ -339,9 +339,25 @@ class SettingsScreen extends ConsumerWidget {
                 width: double.infinity,
                 child: SegmentedButton<ReaderTextSize>(
                   showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                  ),
                   segments: [
                     for (final size in ReaderTextSize.values)
-                      ButtonSegment(value: size, label: Text(size.label)),
+                      ButtonSegment(
+                        value: size,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            size.label,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
                   ],
                   selected: {textSize},
                   onSelectionChanged: (selection) {
@@ -367,9 +383,25 @@ class SettingsScreen extends ConsumerWidget {
                 width: double.infinity,
                 child: SegmentedButton<ReaderLineSpacing>(
                   showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    padding: WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                  ),
                   segments: [
                     for (final spacing in ReaderLineSpacing.values)
-                      ButtonSegment(value: spacing, label: Text(spacing.label)),
+                      ButtonSegment(
+                        value: spacing,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            spacing.label,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
                   ],
                   selected: {lineSpacing},
                   onSelectionChanged: (selection) {
