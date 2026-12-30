@@ -16,12 +16,15 @@ import 'package:broadsheet/features/reader/reader_markdown_style.dart';
 import 'package:broadsheet/models/feed_item.dart';
 import 'package:broadsheet/models/feed_source.dart';
 import 'package:broadsheet/services/article_extractor_service.dart';
+import 'package:broadsheet/services/headless_webview_extractor.dart';
 import 'package:broadsheet/services/image_cache_service.dart';
 import 'package:broadsheet/services/readability_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 FeedItem _makeArticle({
   required String id,
@@ -834,6 +837,127 @@ void main() {
         expect(find.text('40 Stories'), findsOneWidget);
         expect(find.text('Headline cat0'), findsOneWidget);
       }
+    });
+  });
+
+  group('On-device Tier 1 & Tier 2 article extraction (zero jina.ai)', () {
+    test('extracts JSON-LD articleBody when DOM is JS-only', () {
+      const html = '''
+        <html>
+          <head>
+            <script type="application/ld+json">
+              {
+                "@context": "https://schema.org",
+                "@type": "NewsArticle",
+                "headline": "Deep Sea Discovery",
+                "articleBody": "Researchers aboard an ocean exploration vessel have discovered a previously unknown hydrothermal vent ecosystem thriving two miles below the surface. Scientists say the new species shed light on how life adapts to extreme pressure and darkness without sunlight."
+              }
+            </script>
+          </head>
+          <body><div id="root">Loading...</div></body>
+        </html>
+      ''';
+
+      final markdown = ReadabilityHelper.extractCleanMarkdown(html);
+      expect(markdown, contains('hydrothermal vent ecosystem'));
+      expect(ReadabilityHelper.isSubstantialArticle(markdown), isTrue);
+    });
+
+    test('discovers amphtml link and extracts picture + figcaption', () {
+      final html = '''
+        <html>
+          <head><link rel="amphtml" href="/2026/story/amp" /></head>
+          <body>
+            <article>
+              <figure>
+                <picture>
+                  <source srcset="/img/small.jpg 400w, /img/large.jpg 1200w" />
+                  <img alt="Harbor view" />
+                </picture>
+                <figcaption>Morning fog over the harbor.</figcaption>
+              </figure>
+              <p>${'Long editorial prose with commas, detail, and narrative depth. ' * 5}</p>
+            </article>
+          </body>
+        </html>
+      ''';
+
+      final base = Uri.parse('https://news.example.org/2026/story');
+      expect(
+        ReadabilityHelper.extractAmpUrl(html, baseUri: base),
+        'https://news.example.org/2026/story/amp',
+      );
+      final md = ReadabilityHelper.extractCleanMarkdown(html, baseUri: base);
+      expect(md, contains('![Harbor view](https://news.example.org/img/large.jpg)'));
+      expect(md, contains('*Morning fog over the harbor.*'));
+    });
+
+    test('falls back from thin HTML to Tier 1B AMP without external proxies', () async {
+      final requestedUrls = <String>[];
+      final mockClient = MockClient((request) async {
+        requestedUrls.add(request.url.toString());
+        if (request.url.path == '/story') {
+          return http.Response(
+            '<html><head><link rel="amphtml" href="/story/amp" /></head>'
+            '<body><div>Please enable JavaScript to view this page.</div></body></html>',
+            200,
+          );
+        }
+        if (request.url.path == '/story/amp') {
+          return http.Response(
+            '<html><body><article>'
+            '<h1>AMP Full Story</h1>'
+            '<p>${'Clean static AMP article text with plenty of reporting detail, quotes, and context. ' * 4}</p>'
+            '</article></body></html>',
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final result = await ArticleExtractorService.extractArticle(
+        mockClient,
+        'https://news.example.org/story',
+        allowWebViewFallback: false,
+      );
+
+      expect(result.hasContent, isTrue);
+      expect(result.markdown, contains('# AMP Full Story'));
+      expect(requestedUrls.any((u) => u.contains('jina.ai')), isFalse);
+      expect(requestedUrls, [
+        'https://news.example.org/story',
+        'https://news.example.org/story/amp',
+      ]);
+    });
+
+    test('falls back to Tier 2 on-device WebView on HTTP 403 without jina.ai', () async {
+      final requestedUrls = <String>[];
+      final mockClient = MockClient((request) async {
+        requestedUrls.add(request.url.toString());
+        return http.Response('Forbidden', 403);
+      });
+
+      HeadlessWebViewExtractor.debugExtractorOverride = (
+        String url, {
+        required Duration timeout,
+      }) async {
+        return HeadlessWebViewResult(
+          html:
+              '<div><h2>Hydrated Headline</h2><p>${'Extracted locally via bundled Mozilla Readability.js inside the locked-down headless WebView. ' * 3}</p></div>',
+          finalUri: Uri.parse(url),
+        );
+      };
+      addTearDown(() => HeadlessWebViewExtractor.debugExtractorOverride = null);
+
+      final result = await ArticleExtractorService.extractArticle(
+        mockClient,
+        'https://protected.example.org/article',
+      );
+
+      expect(result.hasContent, isTrue);
+      expect(result.markdown, contains('## Hydrated Headline'));
+      expect(result.markdown, contains('Mozilla Readability.js'));
+      expect(requestedUrls.any((u) => u.contains('jina.ai')), isFalse);
     });
   });
 }
