@@ -32,7 +32,7 @@ class CustomNavDrawer extends ConsumerWidget {
               bottom: false,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12.0,
+                  horizontal: 16.0,
                   vertical: 8.0,
                 ),
                 alignment: Alignment.centerLeft,
@@ -152,13 +152,25 @@ class CustomNavDrawer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12.0),
               child: ListTile(
-                leading: const Icon(Icons.settings_outlined, size: 20),
-                title: const Text(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                leading: Icon(
+                  Icons.settings_outlined,
+                  size: 20,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                title: Text(
                   'SETTINGS',
                   style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.5,
                     fontWeight: FontWeight.w500,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
