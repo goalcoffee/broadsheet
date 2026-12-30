@@ -8,6 +8,7 @@ import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
 import '../../services/article_extractor_service.dart';
 import '../library/library_provider.dart';
+import 'article_header.dart';
 
 class WebArticleView extends ConsumerStatefulWidget {
   final FeedItem article;
@@ -105,32 +106,7 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.public, size: 14, color: colorScheme.primary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'WEB READER VIEW • ${widget.article.feed.toUpperCase()}',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              widget.article.title,
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                height: 1.25,
-              ),
-            ),
+            ArticleHeader(article: widget.article, isWebReader: true),
             const Divider(height: 48, thickness: 1),
             if (_isLoading)
               const Center(
@@ -202,29 +178,6 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
                       fit: BoxFit.cover,
                       logicalCacheWidth: 720,
                       showLoadingIndicator: true,
-                      errorWidget: Container(
-                        padding: const EdgeInsets.all(16.0),
-                        color: colorScheme.errorContainer.withValues(
-                          alpha: 0.3,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.broken_image_outlined,
-                              color: colorScheme.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Image unavailable',
-                              style: TextStyle(
-                                color: colorScheme.error,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
                   );
                 },

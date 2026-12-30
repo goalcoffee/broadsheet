@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:html2md/html2md.dart' as html2md;
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
+import 'article_header.dart';
 
 class ArticleView extends StatefulWidget {
   final FeedItem article;
@@ -17,9 +17,8 @@ class ArticleView extends StatefulWidget {
 }
 
 class _ArticleViewState extends State<ArticleView> {
-  static final DateFormat _articleDateFormat = DateFormat('MMMM d, yyyy');
-
   late String _markdownContent;
+  bool _heroImageFailed = false;
 
   @override
   void initState() {
@@ -32,6 +31,9 @@ class _ArticleViewState extends State<ArticleView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.article.body != widget.article.body) {
       _markdownContent = html2md.convert(widget.article.body);
+    }
+    if (oldWidget.article.imageUrl != widget.article.imageUrl) {
+      _heroImageFailed = false;
     }
   }
 
@@ -50,6 +52,7 @@ class _ArticleViewState extends State<ArticleView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final article = widget.article;
+    final showHeroImage = article.imageUrl.isNotEmpty && !_heroImageFailed;
 
     return SafeArea(
       bottom: false,
@@ -58,37 +61,10 @@ class _ArticleViewState extends State<ArticleView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${article.feed.toUpperCase()} • ${_articleDateFormat.format(article.publishedAt)}',
-              style: TextStyle(
-                fontSize: 11,
-                letterSpacing: 1.5,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.outline,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Text(
-              article.title,
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                height: 1.25,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Text(
-              'By ${article.author}',
-              style: TextStyle(
-                fontStyle: FontStyle.italic,
-                color: colorScheme.onSurfaceVariant,
-                fontSize: 14,
-              ),
-            ),
+            ArticleHeader(article: article, isWebReader: false),
             const SizedBox(height: 24),
 
-            if (article.imageUrl.isNotEmpty) ...[
+            if (showHeroImage) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: ArticleNetworkImage(
@@ -96,7 +72,11 @@ class _ArticleViewState extends State<ArticleView> {
                   fit: BoxFit.fitWidth,
                   width: double.infinity,
                   logicalCacheWidth: 720,
-                  errorWidget: const SizedBox.shrink(),
+                  onError: () {
+                    if (mounted && !_heroImageFailed) {
+                      setState(() => _heroImageFailed = true);
+                    }
+                  },
                 ),
               ),
               const SizedBox(height: 24),

@@ -28,10 +28,6 @@ class DynamicArticleLayout extends ConsumerWidget {
         ArticleNavigationHelper.openArticle(context, ref, article);
 
     return switch (categoryLayout) {
-      'Broadsheet' => BroadsheetFeatureList(
-        categoryArticles: categoryArticles,
-        onArticleTap: handleTap,
-      ),
       'Magazine' => MagazineEditorialLayout(
         categoryArticles: categoryArticles,
         onArticleTap: handleTap,
@@ -40,7 +36,11 @@ class DynamicArticleLayout extends ConsumerWidget {
         categoryArticles: categoryArticles,
         onArticleTap: handleTap,
       ),
-      'List' || _ => SimpleArticlesList(
+      'List' => SimpleArticlesList(
+        categoryArticles: categoryArticles,
+        onArticleTap: handleTap,
+      ),
+      'Broadsheet' || _ => BroadsheetFeatureList(
         categoryArticles: categoryArticles,
         onArticleTap: handleTap,
       ),

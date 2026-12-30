@@ -81,7 +81,7 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
       if (!_categoryOrder.contains(cat)) {
         _categoryOrder.add(cat);
       }
-      _categoryLayouts.putIfAbsent(cat, () => 'List');
+      _categoryLayouts.putIfAbsent(cat, () => 'Broadsheet');
     }
     _saveSettings();
   }
@@ -95,7 +95,7 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
   }
 
   String getLayoutForCategory(String category) {
-    return _categoryLayouts[category] ?? 'List';
+    return _categoryLayouts[category] ?? 'Broadsheet';
   }
 
   Future<void> updateCategoryLayout(String category, String layout) async {
@@ -187,10 +187,15 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
     }
   }
 
-  /// Exports current subscriptions to an OPML file saved to local storage.
+  /// Exports current subscriptions, category order, and category layouts to an
+  /// OPML 2.0 file saved to local storage.
   Future<bool> exportOpml() async {
     try {
-      final opmlContent = OpmlHelper.exportToOpml(state);
+      final opmlContent = OpmlHelper.exportToOpml(
+        state,
+        categoryOrder: _categoryOrder,
+        categoryLayouts: _categoryLayouts,
+      );
 
       final Uri? outputFile = await FilePicker.saveFile(
         dialogTitle: 'Export OPML Subscriptions',
@@ -205,7 +210,8 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
     }
   }
 
-  /// Imports subscriptions from a selected OPML file.
+  /// Imports subscriptions from a selected OPML file, restoring category order,
+  /// layout preferences, and per-feed reading modes when present.
   Future<int> importOpml() async {
     try {
       final List<PlatformFile> result = await FilePicker.pickFiles(
@@ -228,25 +234,43 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
 
       if (xmlString == null || xmlString.isEmpty) return 0;
 
-      final importedFeeds = OpmlHelper.importFromOpml(xmlString);
-      if (importedFeeds.isEmpty) return 0;
+      final imported = OpmlHelper.importDetailedFromOpml(xmlString);
+      if (imported.feeds.isEmpty) return 0;
 
       final existingUrls = state.map((f) => f.url).toSet();
       final feedsToAdd = <FeedSource>[];
       final entriesToPut = <String, Map<String, dynamic>>{};
 
-      for (final feed in importedFeeds) {
+      for (final feed in imported.feeds) {
         if (existingUrls.add(feed.url)) {
           feedsToAdd.add(feed);
           entriesToPut[feed.id] = feed.toJson();
         }
       }
 
+      // Apply imported category layout preferences for valid layouts.
+      for (final entry in imported.categoryLayouts.entries) {
+        if (OpmlHelper.validLayouts.contains(entry.value)) {
+          _categoryLayouts[entry.key] = entry.value;
+        }
+      }
+
+      // Merge imported category order while keeping unrelated local categories.
+      if (imported.categoryOrder.isNotEmpty) {
+        final importedSet = imported.categoryOrder.toSet();
+        final remainingLocal = _categoryOrder
+            .where((cat) => !importedSet.contains(cat))
+            .toList();
+        _categoryOrder = [...remainingLocal, ...imported.categoryOrder];
+      }
+
       if (feedsToAdd.isNotEmpty) {
         await StorageBoxes.feeds.putAll(entriesToPut);
         state = [...state, ...feedsToAdd];
-        _syncCategories(state);
       }
+
+      _syncCategories(state);
+      ref.notifyListeners();
 
       return feedsToAdd.length;
     } catch (e) {
@@ -506,13 +530,7 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
 
       final results = <FeedItem>[];
       for (final item in items) {
-        String imageUrl = '';
-        final mediaContents = item.media?.contents;
-        if (mediaContents != null && mediaContents.isNotEmpty) {
-          imageUrl = mediaContents.first.url ?? '';
-        } else if (item.enclosure?.url != null) {
-          imageUrl = item.enclosure!.url!;
-        }
+        String imageUrl = _extractRssImageUrl(item);
 
         final articleLink = item.link ?? item.guid ?? '';
         final itemBaseUri = Uri.tryParse(articleLink) ?? feedUri;
@@ -568,6 +586,65 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
     } catch (_) {
       return null;
     }
+  }
+
+  static String _extractRssImageUrl(RssItem item) {
+    final mediaContents = item.media?.contents;
+    if (mediaContents != null) {
+      for (final media in mediaContents) {
+        final url = media.url?.trim() ?? '';
+        if (url.isNotEmpty &&
+            _isLikelyImageMedia(url, mimeType: media.type, medium: media.medium)) {
+          return url;
+        }
+      }
+    }
+
+    final thumbnails = item.media?.thumbnails;
+    if (thumbnails != null) {
+      for (final thumb in thumbnails) {
+        final url = thumb.url?.trim() ?? '';
+        if (url.isNotEmpty) return url;
+      }
+    }
+
+    final enclosureUrl = item.enclosure?.url?.trim() ?? '';
+    if (enclosureUrl.isNotEmpty &&
+        _isLikelyImageMedia(enclosureUrl, mimeType: item.enclosure?.type)) {
+      return enclosureUrl;
+    }
+
+    return '';
+  }
+
+  static bool _isLikelyImageMedia(
+    String url, {
+    String? mimeType,
+    String? medium,
+  }) {
+    final normalizedMime = mimeType?.toLowerCase().trim() ?? '';
+    if (normalizedMime.isNotEmpty) {
+      if (normalizedMime.startsWith('image/')) return true;
+      if (normalizedMime.startsWith('audio/') ||
+          normalizedMime.startsWith('video/')) {
+        return false;
+      }
+    }
+
+    final normalizedMedium = medium?.toLowerCase().trim() ?? '';
+    if (normalizedMedium.isNotEmpty) {
+      if (normalizedMedium == 'image') return true;
+      if (normalizedMedium == 'audio' || normalizedMedium == 'video') {
+        return false;
+      }
+    }
+
+    final lowerPath = (Uri.tryParse(url)?.path ?? url).toLowerCase();
+    const nonImageExtensions = ['.mp3', '.m4a', '.wav', '.ogg', '.mp4', '.mov', '.webm', '.pdf'];
+    for (final ext in nonImageExtensions) {
+      if (lowerPath.endsWith(ext)) return false;
+    }
+    return true;
   }
 
   List<FeedItem>? _tryParseAtom(

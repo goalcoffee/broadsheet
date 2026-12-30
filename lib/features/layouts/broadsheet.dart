@@ -34,7 +34,6 @@ class BroadsheetFeatureList extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
     final mutedTextColor = colorScheme.onSurfaceVariant;
-    final subtleMetaColor = colorScheme.outline;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -81,55 +80,11 @@ class BroadsheetFeatureList extends StatelessWidget {
                     children: [
                       Expanded(
                         flex: 3,
-                        child: InkWell(
+                        child: _BroadsheetLeadCard(
+                          article: leadArticle,
+                          isWide: true,
+                          availableWidth: constraints.maxWidth * 0.6,
                           onTap: () => onArticleTap?.call(leadArticle),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (leadArticle.imageUrl.isNotEmpty)
-                                Container(
-                                  height: 280,
-                                  width: double.infinity,
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: ArticleNetworkImage(
-                                    imageUrl: leadArticle.imageUrl,
-                                    logicalCacheWidth: 700,
-                                    height: 280,
-                                    width: double.infinity,
-                                  ),
-                                ),
-                              Text(
-                                leadArticle.title,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
-                                  height: 1.2,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                leadArticle.subtitle,
-                                maxLines: 4,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: mutedTextColor,
-                                  height: 1.4,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'By ${leadArticle.author} • ${leadArticle.feed}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: subtleMetaColor,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
                       if (sideArticles.isNotEmpty) ...[
@@ -175,16 +130,20 @@ class BroadsheetFeatureList extends StatelessWidget {
                                           height: 1.2,
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        sideArticles[i].subtitle,
-                                        maxLines: 4,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: mutedTextColor,
+                                      if (sideArticles[i]
+                                          .subtitle
+                                          .isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          sideArticles[i].subtitle,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: mutedTextColor,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -241,16 +200,20 @@ class BroadsheetFeatureList extends StatelessWidget {
                                                 height: 1.25,
                                               ),
                                             ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              bottomArticles[i + j].subtitle,
-                                              maxLines: 4,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: mutedTextColor,
+                                            if (bottomArticles[i + j]
+                                                .subtitle
+                                                .isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                bottomArticles[i + j].subtitle,
+                                                maxLines: 3,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: mutedTextColor,
+                                                ),
                                               ),
-                                            ),
+                                            ],
                                           ],
                                         ),
                                       )
@@ -270,39 +233,11 @@ class BroadsheetFeatureList extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
+              _BroadsheetLeadCard(
+                article: leadArticle,
+                isWide: false,
+                availableWidth: constraints.maxWidth,
                 onTap: () => onArticleTap?.call(leadArticle),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (leadArticle.imageUrl.isNotEmpty)
-                      Container(
-                        height: 200,
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: ArticleNetworkImage(
-                          imageUrl: leadArticle.imageUrl,
-                          logicalCacheWidth: constraints.maxWidth,
-                          height: 200,
-                          width: double.infinity,
-                        ),
-                      ),
-                    Text(
-                      leadArticle.title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      leadArticle.subtitle,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: mutedTextColor),
-                    ),
-                  ],
-                ),
               ),
               if (supportingArticles.isNotEmpty) ...[
                 Divider(height: 32, color: outlineColor),
@@ -328,16 +263,18 @@ class BroadsheetFeatureList extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            article.subtitle,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: mutedTextColor,
+                          if (article.subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              article.subtitle,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: mutedTextColor,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     );
@@ -348,6 +285,119 @@ class BroadsheetFeatureList extends StatelessWidget {
           );
         }
       },
+    );
+  }
+}
+
+class _BroadsheetLeadCard extends StatefulWidget {
+  final FeedItem article;
+  final bool isWide;
+  final double availableWidth;
+  final VoidCallback onTap;
+
+  const _BroadsheetLeadCard({
+    required this.article,
+    required this.isWide,
+    required this.availableWidth,
+    required this.onTap,
+  });
+
+  @override
+  State<_BroadsheetLeadCard> createState() => _BroadsheetLeadCardState();
+}
+
+class _BroadsheetLeadCardState extends State<_BroadsheetLeadCard> {
+  bool _imageFailed = false;
+
+  @override
+  void didUpdateWidget(covariant _BroadsheetLeadCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.article.imageUrl != widget.article.imageUrl) {
+      _imageFailed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final article = widget.article;
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasUsableImage = article.imageUrl.isNotEmpty && !_imageFailed;
+
+    return InkWell(
+      onTap: widget.onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: hasUsableImage
+            ? MainAxisAlignment.start
+            : MainAxisAlignment.center,
+        children: [
+          if (hasUsableImage)
+            Container(
+              height: widget.isWide ? 280 : 200,
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ArticleNetworkImage(
+                imageUrl: article.imageUrl,
+                logicalCacheWidth: widget.availableWidth,
+                height: widget.isWide ? 280 : 200,
+                width: double.infinity,
+                onError: () {
+                  if (mounted && !_imageFailed) {
+                    setState(() => _imageFailed = true);
+                  }
+                },
+              ),
+            )
+          else ...[
+            Text(
+              article.feed.toUpperCase(),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.8,
+                color: colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Text(
+            article.title,
+            style: TextStyle(
+              fontSize: hasUsableImage
+                  ? (widget.isWide ? 22 : 18)
+                  : (widget.isWide ? 28 : 22),
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.5,
+              height: 1.18,
+            ),
+          ),
+          if (article.subtitle.isNotEmpty) ...[
+            SizedBox(height: hasUsableImage ? 8 : 12),
+            Text(
+              article.subtitle,
+              maxLines: hasUsableImage ? 4 : (widget.isWide ? 7 : 5),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: hasUsableImage
+                    ? (widget.isWide ? 14 : 13)
+                    : (widget.isWide ? 15.5 : 14),
+                color: colorScheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            'By ${article.author} • ${article.feed}',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.outline,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
