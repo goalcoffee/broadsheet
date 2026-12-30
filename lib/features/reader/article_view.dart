@@ -119,6 +119,22 @@ class _ArticleViewState extends ConsumerState<ArticleView> {
               data: _markdownContent,
               selectable: true,
               onTapLink: (text, href, title) => _launchLink(href),
+              imageBuilder: (uri, title, alt) {
+                return Container(
+                  margin: const EdgeInsets.symmetric(vertical: 16.0),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
+                  child: ArticleNetworkImage(
+                    imageUrl: uri.toString(),
+                    fit: BoxFit.cover,
+                    logicalCacheWidth: 650,
+                    showLoadingIndicator: true,
+                    dimInDarkMode: dimImages,
+                  ),
+                );
+              },
               styleSheet: buildReaderMarkdownStyleSheet(
                 theme,
                 typoTheme: typoTheme,

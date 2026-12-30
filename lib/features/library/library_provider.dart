@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../models/feed_item.dart';
 import '../../models/feed_source.dart';
 import '../../services/article_extractor_service.dart';
+import '../../services/image_cache_service.dart';
 import '../../services/storage_boxes.dart';
 import 'feed_parser_helper.dart';
 import 'opml_helper.dart';
@@ -411,6 +412,13 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
         state = AsyncValue.data(updatedList);
       }
     }
+
+    if (ref.read(precacheImagesForOfflineProvider)) {
+      final inlineUrls = ImageCacheService.extractMarkdownImageUrls(markdown);
+      if (inlineUrls.isNotEmpty) {
+        unawaited(ImageCacheService.precacheUrls(inlineUrls));
+      }
+    }
   }
 
   Future<List<FeedItem>> _fetchAndCacheArticles() async {
@@ -466,9 +474,12 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
 
       final mergedArticles = _loadFromCache(feeds);
 
-      // STAGE 2: Pre-cache readability content in the background without
-      // blocking the UI or pull-to-refresh indicator.
+      // STAGE 2: Pre-cache readability content and offline images in the
+      // background without blocking the UI or pull-to-refresh indicator.
       unawaited(_precacheReaderArticles(feeds, mergedArticles, generation));
+      if (ref.read(precacheImagesForOfflineProvider)) {
+        unawaited(_precacheArticleImages(mergedArticles, generation));
+      }
 
       return mergedArticles;
     } finally {
@@ -777,6 +788,42 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
         for (final article in current) updatedItems[article.id] ?? article,
       ]);
     }
+
+    if (ref.read(precacheImagesForOfflineProvider) &&
+        generation == _syncGeneration) {
+      final inlineImageUrls = <String>[];
+      for (final updated in updatedItems.values) {
+        final body = updated.cachedReadabilityBody;
+        if (body != null && body.isNotEmpty) {
+          inlineImageUrls.addAll(
+            ImageCacheService.extractMarkdownImageUrls(body, maxCount: 4),
+          );
+        }
+      }
+      if (inlineImageUrls.isNotEmpty) {
+        unawaited(
+          ImageCacheService.precacheUrls(
+            inlineImageUrls,
+            maxUrls: 40,
+            shouldContinue: () => generation == _syncGeneration,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _precacheArticleImages(
+    List<FeedItem> articles,
+    int generation,
+  ) async {
+    final urls = articles
+        .map((a) => a.imageUrl)
+        .where((url) => url.isNotEmpty);
+    await ImageCacheService.precacheUrls(
+      urls,
+      maxUrls: 60,
+      shouldContinue: () => generation == _syncGeneration,
+    );
   }
 
   Future<void> _pruneArticleCache(List<FeedSource> activeFeeds) async {
@@ -997,4 +1044,26 @@ class DimImagesInDarkModeNotifier extends Notifier<bool> {
 final dimImagesInDarkModeProvider =
     NotifierProvider<DimImagesInDarkModeNotifier, bool>(
       DimImagesInDarkModeNotifier.new,
+    );
+
+// --- Offline Image Pre-caching Provider ---
+class PrecacheImagesNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final saved = StorageBoxes.settings.get(
+      'precache_images_offline',
+      defaultValue: true,
+    );
+    return saved is bool ? saved : true;
+  }
+
+  Future<void> setPrecacheImages(bool enabled) async {
+    state = enabled;
+    await StorageBoxes.settings.put('precache_images_offline', enabled);
+  }
+}
+
+final precacheImagesForOfflineProvider =
+    NotifierProvider<PrecacheImagesNotifier, bool>(
+      PrecacheImagesNotifier.new,
     );
