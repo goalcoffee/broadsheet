@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.example.broadsheet"
+    namespace = "io.github.jordhewson.broadsheet"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -25,10 +25,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Before uploading to Google Play, replace with your permanent unique Application ID
-        // (e.g., "io.github.jordhewson.broadsheet" or "com.jordhewson.broadsheet") and update
-        // namespace + MainActivity.kt package to match.
-        applicationId = "com.example.broadsheet"
+        applicationId = "io.github.jordhewson.broadsheet"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode
