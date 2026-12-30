@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -190,7 +190,7 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
                     decoration: TextDecoration.underline,
                   ),
                 ),
-                sizedImageBuilder: (config) {
+                imageBuilder: (uri, title, alt) {
                   return Container(
                     margin: const EdgeInsets.symmetric(vertical: 16.0),
                     clipBehavior: Clip.antiAlias,
@@ -198,7 +198,7 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
                       borderRadius: BorderRadius.circular(8.0),
                     ),
                     child: ArticleNetworkImage(
-                      imageUrl: config.uri.toString(),
+                      imageUrl: uri.toString(),
                       fit: BoxFit.cover,
                       logicalCacheWidth: 720,
                       showLoadingIndicator: true,
