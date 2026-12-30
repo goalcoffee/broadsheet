@@ -1,10 +1,13 @@
 import 'package:broadsheet/core/custom_nav_rail.dart';
 import 'package:broadsheet/features/feeds/feed_home_screen.dart';
 import 'package:broadsheet/features/layouts/broadsheet.dart';
+import 'package:broadsheet/features/layouts/gallery.dart';
 import 'package:broadsheet/features/layouts/layout_capacity_helper.dart';
+import 'package:broadsheet/features/layouts/magazine.dart';
 import 'package:broadsheet/features/library/feed_parser_helper.dart';
 import 'package:broadsheet/features/library/library_provider.dart';
 import 'package:broadsheet/features/library/opml_helper.dart';
+import 'package:broadsheet/features/reader/article_header.dart';
 import 'package:broadsheet/models/feed_item.dart';
 import 'package:broadsheet/models/feed_source.dart';
 import 'package:broadsheet/services/article_extractor_service.dart';
@@ -391,6 +394,148 @@ void main() {
       expect(libraryCenterX, closeTo(36.0, 0.5));
       expect(settingsCenterX, closeTo(36.0, 0.5));
       expect(refreshCenterX, closeTo(36.0, 0.5));
+    });
+  });
+
+  group('OPML order & layout metadata', () {
+    test('preserves category order, layouts, and readingMode on round-trip', () {
+      final feeds = [
+        FeedSource(
+          id: '1',
+          url: 'https://example.com/world.xml',
+          title: 'World Wire',
+          category: 'World',
+          readingMode: ReadingMode.feed,
+        ),
+        FeedSource(
+          id: '2',
+          url: 'https://example.com/tech.xml',
+          title: 'Tech Daily',
+          category: 'Tech',
+          readingMode: ReadingMode.reader,
+        ),
+      ];
+
+      final opml = OpmlHelper.exportToOpml(
+        feeds,
+        categoryOrder: const ['Tech', 'World'],
+        categoryLayouts: const {'Tech': 'Magazine', 'World': 'Broadsheet'},
+      );
+
+      final result = OpmlHelper.importDetailedFromOpml(opml);
+      expect(result.categoryOrder, ['Tech', 'World']);
+      expect(result.categoryLayouts, {
+        'Tech': 'Magazine',
+        'World': 'Broadsheet',
+      });
+      expect(result.feeds.length, 2);
+      expect(result.feeds.first.title, 'Tech Daily');
+      expect(result.feeds.first.readingMode, ReadingMode.reader);
+    });
+
+    test('imports standard third-party OPML without Broadsheet attributes', () {
+      const thirdPartyOpml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>External Reader</title></head>
+  <body>
+    <outline text="Science" title="Science">
+      <outline type="rss" text="Science Daily" xmlUrl="https://example.org/sci.xml" />
+    </outline>
+  </body>
+</opml>
+''';
+
+      final result = OpmlHelper.importDetailedFromOpml(thirdPartyOpml);
+      expect(result.feeds.length, 1);
+      expect(result.categoryOrder, ['Science']);
+      expect(result.categoryLayouts, isEmpty);
+      expect(result.feeds.first.readingMode, ReadingMode.feed);
+    });
+  });
+
+  group('Image-less layouts & unified ArticleHeader', () {
+    testWidgets('GalleryTextCard shows feed, title, and excerpt', (
+      WidgetTester tester,
+    ) async {
+      final article = _makeArticle(id: 'txt1', feed: 'The Review');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 220,
+              height: 240,
+              child: GalleryTextCard(article: article),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('THE REVIEW'), findsOneWidget);
+      expect(find.text('Headline txt1'), findsOneWidget);
+      expect(find.text('Summary for article txt1'), findsOneWidget);
+      expect(find.byIcon(Icons.image_not_supported_outlined), findsNothing);
+    });
+
+    testWidgets('MagazineEditorialLayout renders image-less articles cleanly', (
+      WidgetTester tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final articles = [
+        _makeArticle(id: 'm1', feed: 'Alpha'),
+        _makeArticle(id: 'm2', feed: 'Beta'),
+        _makeArticle(id: 'm3', feed: 'Gamma'),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MagazineEditorialLayout(categoryArticles: articles),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Headline m1'), findsOneWidget);
+      expect(find.text('Headline m2'), findsOneWidget);
+      expect(find.text('Headline m3'), findsOneWidget);
+      expect(find.byIcon(Icons.image_not_supported_outlined), findsNothing);
+    });
+
+    testWidgets('ArticleHeader keeps date and author consistent across modes', (
+      WidgetTester tester,
+    ) async {
+      final article = _makeArticle(
+        id: 'hdr1',
+        feed: 'Broadsheet Daily',
+        publishedAt: DateTime.utc(2026, 4, 12),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ArticleHeader(article: article, isWebReader: false)),
+        ),
+      );
+
+      expect(find.text('BROADSHEET DAILY • April 12, 2026'), findsOneWidget);
+      expect(find.text('Headline hdr1'), findsOneWidget);
+      expect(find.text('By Reporter'), findsOneWidget);
+      expect(find.text('WEB READER'), findsNothing);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: ArticleHeader(article: article, isWebReader: true)),
+        ),
+      );
+
+      expect(find.text('BROADSHEET DAILY • April 12, 2026'), findsOneWidget);
+      expect(find.text('Headline hdr1'), findsOneWidget);
+      expect(find.text('By Reporter'), findsOneWidget);
+      expect(find.text('WEB READER'), findsOneWidget);
     });
   });
 }

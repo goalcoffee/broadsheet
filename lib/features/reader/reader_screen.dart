@@ -54,17 +54,15 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
   }
 
   void _shareArticle() {
-    final shareText = widget.article.link.isNotEmpty
-        ? '${widget.article.title}\n${widget.article.link}'
-        : widget.article.title;
-    SharePlus.instance.share(
-      ShareParams(text: shareText, subject: widget.article.title),
-    );
+    final url = widget.article.link.trim();
+    if (url.isEmpty) return;
+    SharePlus.instance.share(ShareParams(text: url));
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final hasShareableLink = widget.article.link.trim().isNotEmpty;
 
     Widget buildActionButtons({required bool isVertical}) {
       final divider = isVertical
@@ -102,8 +100,8 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
         const SizedBox(width: 4, height: 4),
         IconButton(
           icon: const Icon(Icons.share_outlined),
-          onPressed: _shareArticle,
-          tooltip: 'Share Article',
+          onPressed: hasShareableLink ? _shareArticle : null,
+          tooltip: 'Share Article URL',
         ),
       ];
 

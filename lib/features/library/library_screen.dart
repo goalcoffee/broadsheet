@@ -8,7 +8,12 @@ import 'library_provider.dart';
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
-  static const _availableLayouts = ['List', 'Gallery', 'Broadsheet', 'Magazine'];
+  static const _availableLayouts = [
+    'Broadsheet',
+    'Magazine',
+    'Gallery',
+    'List',
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

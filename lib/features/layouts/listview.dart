@@ -29,13 +29,17 @@ class SimpleArticlesList extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
-              crossAxisSpacing: 24,
-              mainAxisSpacing: 20,
-              childAspectRatio: 2.2,
+              crossAxisSpacing: 28,
+              mainAxisSpacing: 24,
+              mainAxisExtent: 156,
             ),
             itemCount: categoryArticles.length,
             itemBuilder: (context, index) {
-              return _buildArticleItem(context, categoryArticles[index]);
+              return _buildArticleItem(
+                context,
+                categoryArticles[index],
+                isGridCell: true,
+              );
             },
           );
         }
@@ -44,16 +48,27 @@ class SimpleArticlesList extends StatelessWidget {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: categoryArticles.length,
-          separatorBuilder: (_, _) => Divider(height: 24, color: outlineColor),
+          separatorBuilder: (_, _) => Divider(height: 28, color: outlineColor),
           itemBuilder: (context, index) {
-            return _buildArticleItem(context, categoryArticles[index]);
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: _buildArticleItem(
+                context,
+                categoryArticles[index],
+                isGridCell: false,
+              ),
+            );
           },
         );
       },
     );
   }
 
-  Widget _buildArticleItem(BuildContext context, FeedItem article) {
+  Widget _buildArticleItem(
+    BuildContext context,
+    FeedItem article, {
+    required bool isGridCell,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return InkWell(
@@ -63,27 +78,41 @@ class SimpleArticlesList extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Text(
-            article.title,
-            maxLines: 3,
+            article.feed.toUpperCase(),
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            article.subtitle,
-            maxLines: 6,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              color: colorScheme.outline,
+              fontSize: 10,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
-            article.feed,
-            style: TextStyle(
-              color: colorScheme.outline,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
+            article.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+              letterSpacing: -0.2,
             ),
           ),
+          if (article.subtitle.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              article.subtitle,
+              maxLines: isGridCell ? 2 : 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
       ),
     );

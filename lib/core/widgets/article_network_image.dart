@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 /// Memory-efficient network image widget for feed cards and article views.
 ///
 /// Automatically scales decoded bitmap dimensions via [cacheWidth] so large
-/// remote hero photos do not consume unnecessary RAM on Android devices, and
-/// gracefully handles broken or unreachable URLs without throwing uncaught
-/// image exceptions.
-class ArticleNetworkImage extends StatelessWidget {
+/// remote hero photos do not consume unnecessary RAM on Android devices.
+///
+/// When [onError] is provided, failed loads notify the parent layout after the
+/// current frame so the card can adapt to a clean text-only design instead of
+/// displaying a broken-image placeholder.
+class ArticleNetworkImage extends StatefulWidget {
   final String imageUrl;
   final double? width;
   final double? height;
   final BoxFit fit;
   final double? logicalCacheWidth;
   final Widget? errorWidget;
+  final VoidCallback? onError;
   final bool showLoadingIndicator;
 
   const ArticleNetworkImage({
@@ -23,24 +26,51 @@ class ArticleNetworkImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.logicalCacheWidth,
     this.errorWidget,
+    this.onError,
     this.showLoadingIndicator = false,
   });
+
+  @override
+  State<ArticleNetworkImage> createState() => _ArticleNetworkImageState();
+}
+
+class _ArticleNetworkImageState extends State<ArticleNetworkImage> {
+  bool _notifiedError = false;
+
+  @override
+  void didUpdateWidget(covariant ArticleNetworkImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrl != widget.imageUrl) {
+      _notifiedError = false;
+    }
+  }
+
+  void _handleError() {
+    if (_notifiedError || widget.onError == null) return;
+    _notifiedError = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.onError?.call();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final double? targetLogicalWidth = logicalCacheWidth ??
-        (width != null && width!.isFinite ? width : null);
+    final double? targetLogicalWidth =
+        widget.logicalCacheWidth ??
+        (widget.width != null && widget.width!.isFinite ? widget.width : null);
     final int? cacheWidth = targetLogicalWidth != null
         ? (targetLogicalWidth * dpr).round().clamp(64, 1600)
         : null;
 
     return Image.network(
-      imageUrl,
-      width: width,
-      height: height,
-      fit: fit,
+      widget.imageUrl,
+      width: widget.width,
+      height: widget.height,
+      fit: widget.fit,
       cacheWidth: cacheWidth,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded) return child;
@@ -51,12 +81,12 @@ class ArticleNetworkImage extends StatelessWidget {
           child: child,
         );
       },
-      loadingBuilder: showLoadingIndicator
+      loadingBuilder: widget.showLoadingIndicator
           ? (context, child, loadingProgress) {
               if (loadingProgress == null) return child;
               return Container(
-                height: height ?? 220,
-                width: width ?? double.infinity,
+                height: widget.height ?? 220,
+                width: widget.width ?? double.infinity,
                 color: colorScheme.surfaceContainerHighest,
                 child: Center(
                   child: CircularProgressIndicator(
@@ -70,17 +100,9 @@ class ArticleNetworkImage extends StatelessWidget {
             }
           : null,
       errorBuilder: (context, error, stackTrace) {
-        if (errorWidget != null) return errorWidget!;
-        return Container(
-          width: width,
-          height: height,
-          color: colorScheme.surfaceContainerHighest,
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            color: colorScheme.outline,
-            size: 24,
-          ),
-        );
+        _handleError();
+        if (widget.errorWidget != null) return widget.errorWidget!;
+        return const SizedBox.shrink();
       },
     );
   }
