@@ -15,33 +15,109 @@ import '../../models/feed_source.dart';
 import '../../services/article_extractor_service.dart';
 import '../../services/image_cache_service.dart';
 import '../../services/storage_boxes.dart';
+import '../layouts/layout_capacity_helper.dart';
 import 'feed_parser_helper.dart';
 import 'opml_helper.dart';
 
-class LibraryNotifier extends Notifier<List<FeedSource>> {
-  List<String> _categoryOrder = [];
-  Map<String, String> _categoryLayouts = {};
+/// Immutable snapshot of user subscriptions, category ordering, and per-category
+/// layout preferences.
+@immutable
+class LibraryState {
+  final List<FeedSource> feeds;
+  final List<String> categoryOrder;
+  final Map<String, String> categoryLayouts;
 
-  List<String> get categoryOrder => List.unmodifiable(_categoryOrder);
-  Map<String, String> get categoryLayouts => Map.unmodifiable(_categoryLayouts);
+  const LibraryState({
+    required this.feeds,
+    required this.categoryOrder,
+    required this.categoryLayouts,
+  });
+
+  String layoutForCategory(String category) =>
+      categoryLayouts[category] ?? 'Broadsheet';
+
+  LibraryState copyWith({
+    List<FeedSource>? feeds,
+    List<String>? categoryOrder,
+    Map<String, String>? categoryLayouts,
+  }) {
+    return LibraryState(
+      feeds: feeds != null ? List.unmodifiable(feeds) : this.feeds,
+      categoryOrder: categoryOrder != null
+          ? List.unmodifiable(categoryOrder)
+          : this.categoryOrder,
+      categoryLayouts: categoryLayouts != null
+          ? Map.unmodifiable(categoryLayouts)
+          : this.categoryLayouts,
+    );
+  }
+}
+
+/// Summary of a manual or automatic RSS/Atom sync pass so the UI can report
+/// honest offline and partial-failure feedback.
+@immutable
+class SyncResult {
+  final int fetchedFeedCount;
+  final int failedFeedCount;
+  final int fetchedArticleCount;
+  final int totalCachedArticles;
+
+  const SyncResult({
+    required this.fetchedFeedCount,
+    required this.failedFeedCount,
+    required this.fetchedArticleCount,
+    required this.totalCachedArticles,
+  });
+
+  bool get allFailed => fetchedFeedCount == 0 && failedFeedCount > 0;
+  bool get hadFailures => failedFeedCount > 0;
+
+  String toStatusMessage() {
+    if (allFailed) {
+      return totalCachedArticles > 0
+          ? 'Offline or feeds unreachable — showing $totalCachedArticles cached articles.'
+          : 'Offline or unable to reach feeds.';
+    }
+    if (hadFailures) {
+      final label = failedFeedCount == 1 ? '1 feed' : '$failedFeedCount feeds';
+      return 'Updated $fetchedArticleCount articles ($label unreachable).';
+    }
+    return 'Updated $fetchedArticleCount articles.';
+  }
+}
+
+class LibraryNotifier extends Notifier<LibraryState> {
+  static String normalizeUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+    final hasScheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://').hasMatch(trimmed);
+    final withScheme = hasScheme ? trimmed : 'https://$trimmed';
+    return withScheme.endsWith('/') && withScheme.length > 8
+        ? withScheme.substring(0, withScheme.length - 1)
+        : withScheme;
+  }
+
+  List<String> get categoryOrder => state.categoryOrder;
+  Map<String, String> get categoryLayouts => state.categoryLayouts;
 
   @override
-  List<FeedSource> build() {
+  LibraryState build() {
     final feedsBox = StorageBoxes.feeds;
     final settingsBox = StorageBoxes.settings;
 
     final savedOrder = settingsBox.get('category_order');
-    if (savedOrder is List) {
-      _categoryOrder = List<String>.from(savedOrder);
-    }
+    final initialOrder = savedOrder is List
+        ? List<String>.from(savedOrder)
+        : <String>[];
 
     final savedLayouts = settingsBox.get('category_layouts');
-    if (savedLayouts is Map) {
-      _categoryLayouts = Map<String, String>.from(savedLayouts);
-    }
+    final initialLayouts = savedLayouts is Map
+        ? Map<String, String>.from(savedLayouts)
+        : <String, String>{};
 
+    final List<FeedSource> feeds;
     if (feedsBox.isEmpty) {
-      final defaultFeeds = [
+      feeds = [
         FeedSource(
           id: '1',
           url: 'https://www.theguardian.com/world/rss',
@@ -50,8 +126,8 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
         ),
         FeedSource(
           id: '2',
-          url: 'https://news.google.com/rss/search?q=site:reuters.com/world',
-          title: 'Reuters - World News',
+          url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+          title: 'BBC News - World',
           category: 'World News',
         ),
         FeedSource(
@@ -61,64 +137,90 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
           category: 'World News',
         ),
       ];
-      feedsBox.putAll({for (final f in defaultFeeds) f.id: f.toJson()});
-      _syncCategories(defaultFeeds);
-      return defaultFeeds;
+      feedsBox.putAll({for (final f in feeds) f.id: f.toJson()});
+    } else {
+      feeds = feedsBox.values
+          .whereType<Map>()
+          .map((e) => FeedSource.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
     }
 
-    final loaded = feedsBox.values
-        .map((e) => FeedSource.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-    _syncCategories(loaded);
-    return loaded;
+    final normalized = _buildSyncedState(
+      feeds: feeds,
+      order: initialOrder,
+      layouts: initialLayouts,
+    );
+    unawaited(_saveSettings(normalized));
+    return normalized;
   }
 
-  void _syncCategories(List<FeedSource> feeds) {
+  LibraryState _buildSyncedState({
+    required List<FeedSource> feeds,
+    required List<String> order,
+    required Map<String, String> layouts,
+  }) {
     final activeCategories = feeds.map((f) => f.category).toSet();
-
-    _categoryOrder.removeWhere((cat) => !activeCategories.contains(cat));
-
+    final nextOrder = [
+      for (final cat in order)
+        if (activeCategories.contains(cat)) cat,
+      for (final cat in activeCategories)
+        if (!order.contains(cat)) cat,
+    ];
+    final nextLayouts = Map<String, String>.from(layouts);
     for (final cat in activeCategories) {
-      if (!_categoryOrder.contains(cat)) {
-        _categoryOrder.add(cat);
-      }
-      _categoryLayouts.putIfAbsent(cat, () => 'Broadsheet');
+      nextLayouts.putIfAbsent(cat, () => 'Broadsheet');
     }
-    _saveSettings();
+    return LibraryState(
+      feeds: List.unmodifiable(feeds),
+      categoryOrder: List.unmodifiable(nextOrder),
+      categoryLayouts: Map.unmodifiable(nextLayouts),
+    );
   }
 
-  Future<void> _saveSettings() async {
-    final settingsBox = StorageBoxes.settings;
-    await settingsBox.putAll({
-      'category_order': _categoryOrder,
-      'category_layouts': _categoryLayouts,
+  Future<void> _saveSettings(LibraryState nextState) async {
+    await StorageBoxes.settings.putAll({
+      'category_order': nextState.categoryOrder,
+      'category_layouts': nextState.categoryLayouts,
     });
   }
 
-  String getLayoutForCategory(String category) {
-    return _categoryLayouts[category] ?? 'Broadsheet';
+  String getLayoutForCategory(String category) =>
+      state.layoutForCategory(category);
+
+  bool hasDuplicateUrl(String candidateUrl, {String? excludeFeedId}) {
+    final normalizedCandidate = normalizeUrl(candidateUrl).toLowerCase();
+    if (normalizedCandidate.isEmpty) return false;
+    return state.feeds.any(
+      (f) =>
+          f.id != excludeFeedId &&
+          normalizeUrl(f.url).toLowerCase() == normalizedCandidate,
+    );
   }
 
   Future<void> updateCategoryLayout(String category, String layout) async {
-    _categoryLayouts[category] = layout;
-    await _saveSettings();
-    ref.notifyListeners();
+    final nextLayouts = Map<String, String>.from(state.categoryLayouts)
+      ..[category] = layout;
+    final nextState = state.copyWith(categoryLayouts: nextLayouts);
+    state = nextState;
+    await _saveSettings(nextState);
   }
 
   /// Reorders categories using an already-adjusted [newIndex] (e.g. from
   /// `ReorderableListView.onReorderItem`).
   Future<void> reorderCategories(int oldIndex, int newIndex) async {
+    final order = List<String>.from(state.categoryOrder);
     if (oldIndex < 0 ||
-        oldIndex >= _categoryOrder.length ||
+        oldIndex >= order.length ||
         newIndex < 0 ||
-        newIndex >= _categoryOrder.length ||
+        newIndex >= order.length ||
         oldIndex == newIndex) {
       return;
     }
-    final item = _categoryOrder.removeAt(oldIndex);
-    _categoryOrder.insert(newIndex, item);
-    await _saveSettings();
-    ref.notifyListeners();
+    final item = order.removeAt(oldIndex);
+    order.insert(newIndex, item);
+    final nextState = state.copyWith(categoryOrder: order);
+    state = nextState;
+    await _saveSettings(nextState);
   }
 
   Future<void> updateFeed(
@@ -128,21 +230,27 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
     String newCategory, {
     ReadingMode readingMode = ReadingMode.feed,
   }) async {
-    final index = state.indexWhere((f) => f.id == id);
+    final index = state.feeds.indexWhere((f) => f.id == id);
     if (index == -1) return;
 
-    final updatedFeed = state[index].copyWith(
+    final updatedFeed = state.feeds[index].copyWith(
       title: newTitle,
       url: newUrl,
       category: newCategory,
       readingMode: readingMode,
     );
     await StorageBoxes.feeds.put(id, updatedFeed.toJson());
-    state = [
-      for (int i = 0; i < state.length; i++)
-        if (i == index) updatedFeed else state[i],
+    final nextFeeds = [
+      for (int i = 0; i < state.feeds.length; i++)
+        if (i == index) updatedFeed else state.feeds[i],
     ];
-    _syncCategories(state);
+    final nextState = _buildSyncedState(
+      feeds: nextFeeds,
+      order: state.categoryOrder,
+      layouts: state.categoryLayouts,
+    );
+    state = nextState;
+    await _saveSettings(nextState);
   }
 
   Future<void> addFeed(
@@ -159,20 +267,44 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
       readingMode: readingMode,
     );
     await StorageBoxes.feeds.put(newFeed.id, newFeed.toJson());
-    state = [...state, newFeed];
-    _syncCategories(state);
+    final nextState = _buildSyncedState(
+      feeds: [...state.feeds, newFeed],
+      order: state.categoryOrder,
+      layouts: state.categoryLayouts,
+    );
+    state = nextState;
+    await _saveSettings(nextState);
+  }
+
+  /// Restores a previously deleted [feed] (used for Undo in LibraryScreen).
+  Future<void> restoreFeed(FeedSource feed) async {
+    if (state.feeds.any((f) => f.id == feed.id)) return;
+    await StorageBoxes.feeds.put(feed.id, feed.toJson());
+    final nextState = _buildSyncedState(
+      feeds: [...state.feeds, feed],
+      order: state.categoryOrder,
+      layouts: state.categoryLayouts,
+    );
+    state = nextState;
+    await _saveSettings(nextState);
   }
 
   Future<void> deleteFeed(String id) async {
-    final feedToDelete = state.where((f) => f.id == id).firstOrNull;
+    final feedToDelete = state.feeds.where((f) => f.id == id).firstOrNull;
     await StorageBoxes.feeds.delete(id);
-    state = state.where((f) => f.id != id).toList();
-    _syncCategories(state);
+    final nextFeeds = state.feeds.where((f) => f.id != id).toList();
+    final nextState = _buildSyncedState(
+      feeds: nextFeeds,
+      order: state.categoryOrder,
+      layouts: state.categoryLayouts,
+    );
+    state = nextState;
+    await _saveSettings(nextState);
 
     // Purge cached articles belonging only to the removed feed.
     if (feedToDelete != null) {
       final articleBox = StorageBoxes.articles;
-      final remainingUrls = state.map((f) => f.url).toSet();
+      final remainingUrls = nextFeeds.map((f) => f.url).toSet();
       if (!remainingUrls.contains(feedToDelete.url)) {
         final keysToDelete = <dynamic>[];
         for (final key in articleBox.keys) {
@@ -193,9 +325,9 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
   Future<bool> exportOpml() async {
     try {
       final opmlContent = OpmlHelper.exportToOpml(
-        state,
-        categoryOrder: _categoryOrder,
-        categoryLayouts: _categoryLayouts,
+        state.feeds,
+        categoryOrder: state.categoryOrder,
+        categoryLayouts: state.categoryLayouts,
       );
 
       final Uri? outputFile = await FilePicker.saveFile(
@@ -238,40 +370,50 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
       final imported = OpmlHelper.importDetailedFromOpml(xmlString);
       if (imported.feeds.isEmpty) return 0;
 
-      final existingUrls = state.map((f) => f.url).toSet();
+      final existingUrls = state.feeds
+          .map((f) => normalizeUrl(f.url).toLowerCase())
+          .toSet();
       final feedsToAdd = <FeedSource>[];
       final entriesToPut = <String, Map<String, dynamic>>{};
 
       for (final feed in imported.feeds) {
-        if (existingUrls.add(feed.url)) {
+        if (existingUrls.add(normalizeUrl(feed.url).toLowerCase())) {
           feedsToAdd.add(feed);
           entriesToPut[feed.id] = feed.toJson();
         }
       }
 
-      // Apply imported category layout preferences for valid layouts.
+      final nextLayouts = Map<String, String>.from(state.categoryLayouts);
       for (final entry in imported.categoryLayouts.entries) {
         if (OpmlHelper.validLayouts.contains(entry.value)) {
-          _categoryLayouts[entry.key] = entry.value;
+          nextLayouts[entry.key] = entry.value;
         }
       }
 
-      // Merge imported category order while keeping unrelated local categories.
+      List<String> nextOrder = List<String>.from(state.categoryOrder);
       if (imported.categoryOrder.isNotEmpty) {
         final importedSet = imported.categoryOrder.toSet();
-        final remainingLocal = _categoryOrder
+        final remainingLocal = nextOrder
             .where((cat) => !importedSet.contains(cat))
             .toList();
-        _categoryOrder = [...remainingLocal, ...imported.categoryOrder];
+        nextOrder = [...remainingLocal, ...imported.categoryOrder];
       }
+
+      final nextFeeds = feedsToAdd.isNotEmpty
+          ? [...state.feeds, ...feedsToAdd]
+          : state.feeds;
 
       if (feedsToAdd.isNotEmpty) {
         await StorageBoxes.feeds.putAll(entriesToPut);
-        state = [...state, ...feedsToAdd];
       }
 
-      _syncCategories(state);
-      ref.notifyListeners();
+      final nextState = _buildSyncedState(
+        feeds: nextFeeds,
+        order: nextOrder,
+        layouts: nextLayouts,
+      );
+      state = nextState;
+      await _saveSettings(nextState);
 
       return feedsToAdd.length;
     } catch (e) {
@@ -281,23 +423,147 @@ class LibraryNotifier extends Notifier<List<FeedSource>> {
   }
 }
 
-final libraryProvider = NotifierProvider<LibraryNotifier, List<FeedSource>>(
+final libraryProvider = NotifierProvider<LibraryNotifier, LibraryState>(
   LibraryNotifier.new,
 );
 
 /// Ordered list of active categories derived from [libraryProvider].
 final orderedCategoriesProvider = Provider<List<String>>((ref) {
-  final feeds = ref.watch(libraryProvider);
-  final savedOrder = ref.read(libraryProvider.notifier).categoryOrder;
-  final activeCategories = feeds.map((f) => f.category).toSet();
+  final library = ref.watch(libraryProvider);
+  final activeCategories = library.feeds.map((f) => f.category).toSet();
 
   return [
-    for (final cat in savedOrder)
+    for (final cat in library.categoryOrder)
       if (activeCategories.contains(cat)) cat,
     for (final cat in activeCategories)
-      if (!savedOrder.contains(cat)) cat,
+      if (!library.categoryOrder.contains(cat)) cat,
   ];
 });
+
+/// Groups cached/synced articles once per article list update by lowercased
+/// category name so UI widgets do not repeatedly scan the full article list.
+final articlesByCategoryProvider = Provider<Map<String, List<FeedItem>>>((ref) {
+  final articles = ref.watch(articlesProvider).value;
+  if (articles == null || articles.isEmpty) return const {};
+
+  final grouped = <String, List<FeedItem>>{};
+  for (final article in articles) {
+    grouped
+        .putIfAbsent(article.category.toLowerCase(), () => [])
+        .add(article);
+  }
+  return {
+    for (final entry in grouped.entries)
+      entry.key: List<FeedItem>.unmodifiable(entry.value),
+  };
+});
+
+/// Computes balanced, layout-matched articles for a category using a pre-filtered
+/// category list.
+List<FeedItem> selectBalancedCategoryArticles(
+  List<FeedItem> categoryArticles, {
+  String? layout,
+  double? availableWidth,
+  int? maxPerFeed,
+  int? targetCount,
+}) {
+  if (categoryArticles.isEmpty) return const [];
+
+  final int resolvedTarget =
+      targetCount ??
+      (layout != null && availableWidth != null
+          ? LayoutCapacityHelper.targetArticleCount(
+              layout: layout,
+              availableWidth: availableWidth,
+            )
+          : 10);
+  final int resolvedMaxPerFeed =
+      maxPerFeed ?? LayoutCapacityHelper.maxPerFeedForTarget(resolvedTarget);
+
+  final Map<String, List<FeedItem>> feedGroups = {};
+  for (final article in categoryArticles) {
+    feedGroups.putIfAbsent(article.feed, () => []).add(article);
+  }
+
+  final List<FeedItem> selectedArticles = [];
+  final Map<String, int> cursors = {
+    for (final key in feedGroups.keys) key: 0,
+  };
+
+  // Pass 1: Round-robin up to resolvedMaxPerFeed per feed.
+  bool addedAny;
+  do {
+    addedAny = false;
+    for (final entry in feedGroups.entries) {
+      final feedName = entry.key;
+      final articles = entry.value;
+      final cursor = cursors[feedName]!;
+
+      if (cursor < resolvedMaxPerFeed && cursor < articles.length) {
+        selectedArticles.add(articles[cursor]);
+        cursors[feedName] = cursor + 1;
+        addedAny = true;
+        if (selectedArticles.length >= resolvedTarget) break;
+      }
+    }
+  } while (addedAny && selectedArticles.length < resolvedTarget);
+
+  // Pass 2: Fill remaining slots if total < resolvedTarget.
+  if (selectedArticles.length < resolvedTarget) {
+    for (final entry in feedGroups.entries) {
+      final feedName = entry.key;
+      final articles = entry.value;
+      var cursor = cursors[feedName]!;
+
+      while (cursor < articles.length &&
+          selectedArticles.length < resolvedTarget) {
+        selectedArticles.add(articles[cursor]);
+        cursor++;
+      }
+      cursors[feedName] = cursor;
+      if (selectedArticles.length >= resolvedTarget) break;
+    }
+  }
+
+  selectedArticles.sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+
+  if (layout != null && availableWidth != null) {
+    return LayoutCapacityHelper.trimToCompleteRows(
+      selectedArticles,
+      layout: layout,
+      availableWidth: availableWidth,
+    );
+  }
+
+  return selectedArticles;
+}
+
+/// Memoized provider for Today's Edition category sections, keyed by category
+/// and snapped responsive width bucket so scrolling/rebuilds never recompute
+/// feed balancing or sorting unnecessarily.
+final editionCategoryArticlesProvider =
+    Provider.family<List<FeedItem>, ({String category, double widthBucket})>((
+      ref,
+      params,
+    ) {
+      final categoryArticles =
+          ref.watch(articlesByCategoryProvider)[params.category.toLowerCase()];
+      if (categoryArticles == null || categoryArticles.isEmpty) {
+        return const [];
+      }
+
+      final layout = ref.watch(
+        libraryProvider.select((s) => s.layoutForCategory(params.category)),
+      );
+
+      return List<FeedItem>.unmodifiable(
+        selectBalancedCategoryArticles(
+          categoryArticles,
+          layout: layout,
+          availableWidth: params.widthBucket,
+        ),
+      );
+    });
 
 class RefreshNotifier extends Notifier<bool> {
   @override
@@ -321,7 +587,9 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
 
   @override
   Future<List<FeedItem>> build() async {
-    final feeds = ref.watch(libraryProvider);
+    // Only rebuild/resync when the subscribed feeds list changes, not when
+    // category layouts or display ordering are edited.
+    final feeds = ref.watch(libraryProvider.select((s) => s.feeds));
     final cachedArticles = _loadFromCache(feeds);
 
     if (cachedArticles.isNotEmpty) {
@@ -330,7 +598,8 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
     }
 
     if (feeds.isEmpty) return const [];
-    return _fetchAndCacheArticles();
+    final outcome = await _fetchAndCacheArticles();
+    return outcome.articles;
   }
 
   List<FeedItem> _loadFromCache(List<FeedSource> activeFeeds) {
@@ -367,23 +636,29 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
 
   Future<void> _refreshInBackground() async {
     try {
-      final freshArticles = await _fetchAndCacheArticles();
-      if (freshArticles.isNotEmpty) {
-        state = AsyncValue.data(freshArticles);
+      final outcome = await _fetchAndCacheArticles();
+      if (outcome.articles.isNotEmpty) {
+        state = AsyncValue.data(outcome.articles);
       }
     } catch (e) {
       debugPrint('Background sync error: $e');
     }
   }
 
-  Future<int> refreshArticles() async {
+  Future<SyncResult> refreshArticles() async {
     try {
-      final freshArticles = await _fetchAndCacheArticles();
-      state = AsyncValue.data(freshArticles);
-      return freshArticles.length;
+      final outcome = await _fetchAndCacheArticles();
+      state = AsyncValue.data(outcome.articles);
+      return outcome.result;
     } catch (e) {
       debugPrint('Manual refresh error: $e');
-      return 0;
+      final cachedCount = state.value?.length ?? 0;
+      return SyncResult(
+        fetchedFeedCount: 0,
+        failedFeedCount: ref.read(libraryProvider).feeds.length,
+        fetchedArticleCount: 0,
+        totalCachedArticles: cachedCount,
+      );
     }
   }
 
@@ -421,9 +696,20 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
     }
   }
 
-  Future<List<FeedItem>> _fetchAndCacheArticles() async {
+  Future<({List<FeedItem> articles, SyncResult result})>
+  _fetchAndCacheArticles() async {
+    final feeds = ref.read(libraryProvider).feeds;
     if (_isSyncing) {
-      return state.value ?? _loadFromCache(ref.read(libraryProvider));
+      final current = state.value ?? _loadFromCache(feeds);
+      return (
+        articles: current,
+        result: SyncResult(
+          fetchedFeedCount: feeds.length,
+          failedFeedCount: 0,
+          fetchedArticleCount: current.length,
+          totalCachedArticles: current.length,
+        ),
+      );
     }
 
     _isSyncing = true;
@@ -431,8 +717,17 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
     ref.read(isRefreshingProvider.notifier).setRefreshing(true);
 
     try {
-      final feeds = ref.read(libraryProvider);
-      if (feeds.isEmpty) return const [];
+      if (feeds.isEmpty) {
+        return (
+          articles: const <FeedItem>[],
+          result: const SyncResult(
+            fetchedFeedCount: 0,
+            failedFeedCount: 0,
+            fetchedArticleCount: 0,
+            totalCachedArticles: 0,
+          ),
+        );
+      }
 
       final articleBox = StorageBoxes.articles;
       final client = ref.read(httpClientProvider);
@@ -448,20 +743,28 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
       }
 
       // STAGE 1: Fetch and parse all feeds concurrently with bounded parallelism.
-      final fetchedBatches = await _runPooled<FeedSource, List<FeedItem>>(
-        feeds,
-        concurrency: _maxFeedConcurrency,
-        task: (feedSource) => _fetchSingleFeed(
-          client,
-          feedSource,
-          existingItems,
-        ),
-      );
+      final fetchedBatches =
+          await _runPooled<FeedSource, ({bool succeeded, List<FeedItem> items})>(
+            feeds,
+            concurrency: _maxFeedConcurrency,
+            task: (feedSource) => _fetchSingleFeed(
+              client,
+              feedSource,
+              existingItems,
+            ),
+          );
 
+      int succeededFeeds = 0;
+      int failedFeeds = 0;
       final Map<String, Map<String, dynamic>> toPersist = {};
       for (final batch in fetchedBatches) {
-        for (final item in batch) {
-          toPersist[item.id] = item.toJson();
+        if (batch.succeeded) {
+          succeededFeeds++;
+          for (final item in batch.items) {
+            toPersist[item.id] = item.toJson();
+          }
+        } else {
+          failedFeeds++;
         }
       }
 
@@ -476,19 +779,29 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
 
       // STAGE 2: Pre-cache readability content and offline images in the
       // background without blocking the UI or pull-to-refresh indicator.
-      unawaited(_precacheReaderArticles(feeds, mergedArticles, generation));
-      if (ref.read(precacheImagesForOfflineProvider)) {
-        unawaited(_precacheArticleImages(mergedArticles, generation));
+      if (succeededFeeds > 0) {
+        unawaited(_precacheReaderArticles(feeds, mergedArticles, generation));
+        if (ref.read(precacheImagesForOfflineProvider)) {
+          unawaited(_precacheArticleImages(mergedArticles, generation));
+        }
       }
 
-      return mergedArticles;
+      return (
+        articles: mergedArticles,
+        result: SyncResult(
+          fetchedFeedCount: succeededFeeds,
+          failedFeedCount: failedFeeds,
+          fetchedArticleCount: toPersist.length,
+          totalCachedArticles: mergedArticles.length,
+        ),
+      );
     } finally {
       _isSyncing = false;
       ref.read(isRefreshingProvider.notifier).setRefreshing(false);
     }
   }
 
-  Future<List<FeedItem>> _fetchSingleFeed(
+  Future<({bool succeeded, List<FeedItem> items})> _fetchSingleFeed(
     http.Client client,
     FeedSource feedSource,
     Map<String, FeedItem> existingItems,
@@ -503,7 +816,7 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
           bodyString.startsWith('<!DOCTYPE html>') ||
           bodyString.startsWith('<html') ||
           bodyString.startsWith('<HTML')) {
-        return const [];
+        return (succeeded: false, items: const <FeedItem>[]);
       }
 
       final feedUri = Uri.tryParse(feedSource.url);
@@ -513,7 +826,9 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
         feedUri,
         existingItems,
       );
-      if (parsedRss != null) return parsedRss;
+      if (parsedRss != null) {
+        return (succeeded: true, items: parsedRss);
+      }
 
       final parsedAtom = _tryParseAtom(
         bodyString,
@@ -521,10 +836,13 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
         feedUri,
         existingItems,
       );
-      return parsedAtom ?? const [];
+      if (parsedAtom != null) {
+        return (succeeded: true, items: parsedAtom);
+      }
+      return (succeeded: false, items: const <FeedItem>[]);
     } catch (e) {
       debugPrint('Network error for ${feedSource.title}: $e');
-      return const [];
+      return (succeeded: false, items: const <FeedItem>[]);
     }
   }
 

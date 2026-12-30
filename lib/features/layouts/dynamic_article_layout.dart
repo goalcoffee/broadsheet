@@ -14,15 +14,55 @@ class DynamicArticleLayout extends ConsumerWidget {
 
   const DynamicArticleLayout({super.key, required this.categoryArticles});
 
+  /// Builds lazy slivers for a full category page so long feeds avoid
+  /// `SingleChildScrollView` + `shrinkWrap: true`.
+  static List<Widget> buildSlivers(
+    BuildContext context,
+    WidgetRef ref, {
+    required String categoryLayout,
+    required List<FeedItem> categoryArticles,
+    required double maxWidth,
+  }) {
+    if (categoryArticles.isEmpty) return const [];
+
+    void handleTap(FeedItem article) =>
+        ArticleNavigationHelper.openArticle(context, ref, article);
+
+    return switch (categoryLayout) {
+      'Magazine' => MagazineEditorialLayout.buildSlivers(
+        context,
+        categoryArticles: categoryArticles,
+        maxWidth: maxWidth,
+        onArticleTap: handleTap,
+      ),
+      'Gallery' => GalleryList.buildSlivers(
+        categoryArticles: categoryArticles,
+        maxWidth: maxWidth,
+        onArticleTap: handleTap,
+      ),
+      'List' => SimpleArticlesList.buildSlivers(
+        context,
+        categoryArticles: categoryArticles,
+        maxWidth: maxWidth,
+        onArticleTap: handleTap,
+      ),
+      'Broadsheet' || _ => BroadsheetFeatureList.buildSlivers(
+        context,
+        categoryArticles: categoryArticles,
+        maxWidth: maxWidth,
+        onArticleTap: handleTap,
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (categoryArticles.isEmpty) return const SizedBox.shrink();
 
-    // Watch libraryProvider so category layout updates rebuild immediately.
-    ref.watch(libraryProvider);
-    final categoryLayout = ref
-        .read(libraryProvider.notifier)
-        .getLayoutForCategory(categoryArticles.first.category);
+    final category = categoryArticles.first.category;
+    final categoryLayout = ref.watch(
+      libraryProvider.select((s) => s.layoutForCategory(category)),
+    );
 
     void handleTap(FeedItem article) =>
         ArticleNavigationHelper.openArticle(context, ref, article);

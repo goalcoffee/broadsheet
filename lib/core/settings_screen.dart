@@ -1,10 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../features/library/library_provider.dart';
 import '../services/image_cache_service.dart';
 import '../services/storage_boxes.dart';
 import 'theme.dart';
+
+final appVersionProvider = FutureProvider<String>((ref) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    if (info.version.isEmpty) return '1.0.0';
+    return info.buildNumber.isNotEmpty
+        ? '${info.version} (${info.buildNumber})'
+        : info.version;
+  } catch (_) {
+    return '1.0.0';
+  }
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -533,10 +546,71 @@ class SettingsScreen extends ConsumerWidget {
               // --- ABOUT SECTION ---
               Text('ABOUT', style: sectionHeaderStyle),
               const SizedBox(height: 12),
-              const ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Broadsheet'),
-                subtitle: Text('Version 1.0.0 • Offline-First RSS Reader'),
+              Consumer(
+                builder: (context, ref, _) {
+                  final version =
+                      ref.watch(appVersionProvider).value ?? '1.0.0';
+                  return Column(
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Broadsheet'),
+                        subtitle: Text(
+                          'Version $version • Offline-First RSS Reader',
+                        ),
+                      ),
+                      const Divider(),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Privacy & Local Storage'),
+                        subtitle: const Text(
+                          'No accounts, no tracking, subscriptions stored on-device',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Privacy & Local Storage'),
+                              content: const Text(
+                                'Broadsheet requires no account and collects no '
+                                'analytics, advertising identifiers, or personal data.\n\n'
+                                'Your feed subscriptions, reading preferences, cached '
+                                'articles, and offline images are stored locally on your '
+                                'device. Network requests are only made to fetch the RSS/Atom '
+                                'feeds and articles you choose to read.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('OK'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Open-Source Licenses'),
+                        subtitle: const Text(
+                          'Third-party libraries and font licenses',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          showLicensePage(
+                            context: context,
+                            applicationName: 'Broadsheet',
+                            applicationVersion: version,
+                            applicationLegalese:
+                                'Offline-First RSS & Atom News Reader',
+                          );
+                        },
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 24),
             ],

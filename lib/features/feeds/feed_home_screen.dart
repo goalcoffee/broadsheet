@@ -27,86 +27,35 @@ class FeedHomeScreen extends ConsumerWidget {
     int? maxPerFeed,
     int? targetCount,
   }) {
-    final int resolvedTarget = targetCount ??
-        (layout != null && availableWidth != null
-            ? LayoutCapacityHelper.targetArticleCount(
-                layout: layout,
-                availableWidth: availableWidth,
-              )
-            : 10);
-    final int resolvedMaxPerFeed =
-        maxPerFeed ?? LayoutCapacityHelper.maxPerFeedForTarget(resolvedTarget);
-
     final lowerCategory = category.toLowerCase();
-    final Map<String, List<FeedItem>> feedGroups = {};
+    final filtered = [
+      for (final article in allArticles)
+        if (article.category.toLowerCase() == lowerCategory) article,
+    ];
+    return selectBalancedCategoryArticles(
+      filtered,
+      layout: layout,
+      availableWidth: availableWidth,
+      maxPerFeed: maxPerFeed,
+      targetCount: targetCount,
+    );
+  }
 
-    for (final article in allArticles) {
-      if (article.category.toLowerCase() == lowerCategory) {
-        feedGroups.putIfAbsent(article.feed, () => []).add(article);
-      }
-    }
-
-    if (feedGroups.isEmpty) return const [];
-
-    final List<FeedItem> selectedArticles = [];
-    final Map<String, int> cursors = {
-      for (final key in feedGroups.keys) key: 0,
-    };
-
-    // Pass 1: Round-robin up to resolvedMaxPerFeed per feed.
-    bool addedAny;
-    do {
-      addedAny = false;
-      for (final entry in feedGroups.entries) {
-        final feedName = entry.key;
-        final articles = entry.value;
-        final cursor = cursors[feedName]!;
-
-        if (cursor < resolvedMaxPerFeed && cursor < articles.length) {
-          selectedArticles.add(articles[cursor]);
-          cursors[feedName] = cursor + 1;
-          addedAny = true;
-          if (selectedArticles.length >= resolvedTarget) break;
-        }
-      }
-    } while (addedAny && selectedArticles.length < resolvedTarget);
-
-    // Pass 2: Fill remaining slots if total < resolvedTarget.
-    if (selectedArticles.length < resolvedTarget) {
-      for (final entry in feedGroups.entries) {
-        final feedName = entry.key;
-        final articles = entry.value;
-        var cursor = cursors[feedName]!;
-
-        while (cursor < articles.length &&
-            selectedArticles.length < resolvedTarget) {
-          selectedArticles.add(articles[cursor]);
-          cursor++;
-        }
-        cursors[feedName] = cursor;
-        if (selectedArticles.length >= resolvedTarget) break;
-      }
-    }
-
-    selectedArticles.sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
-
-    if (layout != null && availableWidth != null) {
-      return LayoutCapacityHelper.trimToCompleteRows(
-        selectedArticles,
-        layout: layout,
-        availableWidth: availableWidth,
+  Future<void> _handleRefresh(BuildContext context, WidgetRef ref) async {
+    final result = await ref.read(articlesProvider.notifier).refreshArticles();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.toStatusMessage()),
+          duration: const Duration(seconds: 3),
+        ),
       );
     }
-
-    return selectedArticles;
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final articlesAsync = ref.watch(articlesProvider);
-    // Watch libraryProvider so layout changes immediately recalculate section counts.
-    ref.watch(libraryProvider);
-    final libraryNotifier = ref.read(libraryProvider.notifier);
     final categories = ref.watch(orderedCategoriesProvider);
     final bool isWide = MediaQuery.sizeOf(context).width >= 840;
 
@@ -145,10 +94,12 @@ class FeedHomeScreen extends ConsumerWidget {
                 ((constraints.maxWidth - editorialMaxWidth) / 2) + 16.0;
             final double contentWidth =
                 (editorialMaxWidth - 32.0).clamp(0.0, double.infinity);
+            final double widthBucket = LayoutCapacityHelper.canonicalWidthBucket(
+              contentWidth,
+            );
 
             return RefreshIndicator(
-              onRefresh: () =>
-                  ref.read(articlesProvider.notifier).refreshArticles(),
+              onRefresh: () => _handleRefresh(context, ref),
               child: CustomScrollView(
                 slivers: [
                   SliverAppBar(
@@ -205,24 +156,7 @@ class FeedHomeScreen extends ConsumerWidget {
                                       : const Icon(Icons.refresh),
                                   onPressed: isRefreshing
                                       ? null
-                                      : () async {
-                                          final count = await ref
-                                              .read(articlesProvider.notifier)
-                                              .refreshArticles();
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      '$count articles updated.',
-                                                    ),
-                                                    duration: const Duration(
-                                                      seconds: 3,
-                                                    ),
-                                                  ),
-                                                );
-                                          }
-                                        },
+                                      : () => _handleRefresh(context, ref),
                                   tooltip: 'Refresh Feeds',
                                 );
                               },
@@ -252,81 +186,13 @@ class FeedHomeScreen extends ConsumerWidget {
                         32.0,
                       ),
                       sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final category = categories[index];
-                          final categoryLayout = libraryNotifier
-                              .getLayoutForCategory(category);
-                          final categoryArticles = getBalancedCategoryArticles(
-                            articles,
-                            category,
-                            layout: categoryLayout,
-                            availableWidth: contentWidth,
-                          );
-
-                          if (categoryArticles.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Divider(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.outlineVariant,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: 4.0,
-                                  bottom: 10.0,
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        category,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .displaySmall,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                CategoryFeedScreen(
-                                                  category: category,
-                                                ),
-                                          ),
-                                        );
-                                      },
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text('MORE'),
-                                          SizedBox(width: 4),
-                                          Icon(
-                                            Icons.arrow_forward_ios_rounded,
-                                            size: 12,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              DynamicArticleLayout(
-                                categoryArticles: categoryArticles,
-                              ),
-                              const SizedBox(height: 36),
-                            ],
-                          );
-                        }, childCount: categories.length),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _EditionCategorySection(
+                            category: categories[index],
+                            widthBucket: widthBucket,
+                          ),
+                          childCount: categories.length,
+                        ),
                       ),
                     ),
                 ],
@@ -335,6 +201,73 @@ class FeedHomeScreen extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _EditionCategorySection extends ConsumerWidget {
+  final String category;
+  final double widthBucket;
+
+  const _EditionCategorySection({
+    required this.category,
+    required this.widthBucket,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categoryArticles = ref.watch(
+      editionCategoryArticlesProvider((
+        category: category,
+        widthBucket: widthBucket,
+      )),
+    );
+
+    if (categoryArticles.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Divider(color: Theme.of(context).colorScheme.outlineVariant),
+        Padding(
+          padding: const EdgeInsets.only(top: 4.0, bottom: 10.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  category,
+                  style: Theme.of(context).textTheme.displaySmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          CategoryFeedScreen(category: category),
+                    ),
+                  );
+                },
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('MORE'),
+                    SizedBox(width: 4),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        DynamicArticleLayout(categoryArticles: categoryArticles),
+        const SizedBox(height: 36),
+      ],
     );
   }
 }

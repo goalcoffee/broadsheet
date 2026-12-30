@@ -13,6 +13,124 @@ class MagazineEditorialLayout extends StatelessWidget {
     this.onArticleTap,
   });
 
+  /// Builds lazy slivers for full-category scrolling so long lists of
+  /// magazine vignettes are materialized on demand as the user scrolls.
+  static List<Widget> buildSlivers(
+    BuildContext context, {
+    required List<FeedItem> categoryArticles,
+    required double maxWidth,
+    void Function(FeedItem)? onArticleTap,
+  }) {
+    if (categoryArticles.isEmpty) return const [];
+
+    final leadArticle = categoryArticles[0];
+    final secondaryArticle = categoryArticles.length > 1
+        ? categoryArticles[1]
+        : null;
+    final tertiaryArticles = categoryArticles.length > 2
+        ? categoryArticles.sublist(2)
+        : <FeedItem>[];
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool isWide = maxWidth >= 768;
+
+    return [
+      SliverToBoxAdapter(
+        child: isWide
+            ? SizedBox(
+                height: 440,
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _MagazineWideLeadCard(
+                        article: leadArticle,
+                        onTap: () => onArticleTap?.call(leadArticle),
+                      ),
+                    ),
+                    if (secondaryArticle != null) ...[
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 2,
+                        child: _MagazineWideSecondaryCard(
+                          article: secondaryArticle,
+                          onTap: () => onArticleTap?.call(secondaryArticle),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              )
+            : Column(
+                children: [
+                  _MagazineNarrowLeadCard(
+                    article: leadArticle,
+                    maxWidth: maxWidth,
+                    onTap: () => onArticleTap?.call(leadArticle),
+                  ),
+                  if (secondaryArticle != null) ...[
+                    const SizedBox(height: 24),
+                    _MagazineNarrowSecondaryCard(
+                      article: secondaryArticle,
+                      onTap: () => onArticleTap?.call(secondaryArticle),
+                    ),
+                  ],
+                ],
+              ),
+      ),
+      if (tertiaryArticles.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 36, bottom: 16),
+            child: Text(
+              'MORE ${categoryArticles[0].category.toUpperCase()} STORIES',
+              style: TextStyle(
+                fontSize: 11,
+                letterSpacing: 2.5,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.outline,
+              ),
+            ),
+          ),
+        ),
+        if (isWide)
+          SliverList.separated(
+            itemCount: (tertiaryArticles.length / 3).ceil(),
+            separatorBuilder: (_, _) => const SizedBox(height: 16),
+            itemBuilder: (context, rowIndex) {
+              final startIndex = rowIndex * 3;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int j = 0; j < 3; j++) ...[
+                    if (j > 0) const SizedBox(width: 24),
+                    Expanded(
+                      child: (startIndex + j < tertiaryArticles.length)
+                          ? _MagazineVignetteCard(
+                              article: tertiaryArticles[startIndex + j],
+                              onTap: () => onArticleTap?.call(
+                                tertiaryArticles[startIndex + j],
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              );
+            },
+          )
+        else
+          SliverList.separated(
+            itemCount: tertiaryArticles.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 16),
+            itemBuilder: (context, index) => _MagazineVignetteCard(
+              article: tertiaryArticles[index],
+              onTap: () => onArticleTap?.call(tertiaryArticles[index]),
+            ),
+          ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (categoryArticles.isEmpty) return const SizedBox.shrink();

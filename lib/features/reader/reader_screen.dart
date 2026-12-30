@@ -31,7 +31,7 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initialized) {
-      final feeds = ref.read(libraryProvider);
+      final feeds = ref.read(libraryProvider).feeds;
       final parentFeed = feeds.firstWhere(
         (f) => f.url == widget.article.feedUrl || f.title == widget.article.feed,
         orElse: () => FeedSource(

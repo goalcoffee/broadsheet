@@ -45,23 +45,35 @@ class FeedItem {
         'cachedReadabilityBody': cachedReadabilityBody,
       };
 
-factory FeedItem.fromJson(Map<String, dynamic> json) => FeedItem(
-        id: json['id'] ?? '',
-        link: json['link'] ?? '',
-        title: json['title'] ?? 'Untitled Article',
-        subtitle: json['subtitle'] ?? '',
-        author: json['author'] ?? 'Unknown Author',
-        body: json['body'] ?? '',
-        imageUrl: json['imageUrl'] ?? '',
-        feed: json['feed'] ?? '',
-        feedUrl: json['feedUrl'] ?? '',
-        category: json['category'] ?? 'General',
-        publishedAt: json['publishedAt'] != null 
-            ? DateTime.parse(json['publishedAt']) 
-            : DateTime.now(),
-        isCached: json['isCached'] ?? true,
-        cachedReadabilityBody: json['cachedReadabilityBody'] as String?, 
-      );
+  factory FeedItem.fromJson(Map<String, dynamic> json) {
+    final rawDate = json['publishedAt'];
+    final parsedDate = rawDate is String
+        ? DateTime.tryParse(rawDate)
+        : (rawDate is DateTime ? rawDate : null);
+
+    return FeedItem(
+      id: json['id']?.toString() ?? '',
+      link: json['link']?.toString() ?? '',
+      title: (json['title'] is String && (json['title'] as String).isNotEmpty)
+          ? json['title'] as String
+          : 'Untitled Article',
+      subtitle: json['subtitle']?.toString() ?? '',
+      author: (json['author'] is String && (json['author'] as String).isNotEmpty)
+          ? json['author'] as String
+          : 'Unknown Author',
+      body: json['body']?.toString() ?? '',
+      imageUrl: json['imageUrl']?.toString() ?? '',
+      feed: json['feed']?.toString() ?? '',
+      feedUrl: json['feedUrl']?.toString() ?? '',
+      category:
+          (json['category'] is String && (json['category'] as String).isNotEmpty)
+              ? json['category'] as String
+              : 'General',
+      publishedAt: parsedDate ?? DateTime.now(),
+      isCached: json['isCached'] is bool ? json['isCached'] as bool : true,
+      cachedReadabilityBody: json['cachedReadabilityBody'] as String?,
+    );
+  }
 
   FeedItem copyWith({
     String? id,

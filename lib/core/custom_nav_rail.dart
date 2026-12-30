@@ -25,11 +25,11 @@ class CustomNavRail extends ConsumerWidget {
   });
 
   Future<void> _handleRefresh(BuildContext context, WidgetRef ref) async {
-    final count = await ref.read(articlesProvider.notifier).refreshArticles();
+    final result = await ref.read(articlesProvider.notifier).refreshArticles();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$count articles updated.'),
+          content: Text(result.toStatusMessage()),
           duration: const Duration(seconds: 3),
         ),
       );

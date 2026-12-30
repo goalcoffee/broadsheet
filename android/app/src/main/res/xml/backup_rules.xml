@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below Auto Backup rules.
+     Preserves user feed subscriptions and settings while excluding regenerable caches. -->
+<full-backup-content>
+    <exclude domain="root" path="app_flutter/articles_box.hive" />
+    <exclude domain="root" path="app_flutter/articles_box.lock" />
+    <exclude domain="database" path="." />
+    <exclude domain="external" path="." />
+</full-backup-content>
