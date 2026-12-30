@@ -46,31 +46,38 @@ class CategoryFeedScreen extends ConsumerWidget {
           }
 
           return RefreshIndicator(
-            onRefresh: () => ref.read(articlesProvider.notifier).refreshArticles(),
+            onRefresh: () =>
+                ref.read(articlesProvider.notifier).refreshArticles(),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Optional metadata header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 20.0,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${categoryArticles.length} Stories',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.outline,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '${categoryArticles.length} Stories',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.outline,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
+                      const Divider(height: 28, thickness: 1.0),
+                      DynamicArticleLayout(categoryArticles: categoryArticles),
+                      const SizedBox(height: 24),
                     ],
                   ),
-                  const Divider(height: 24, thickness: 1.0),
-                  
-                  // Reuses your dynamic layout engine
-                  DynamicArticleLayout(categoryArticles: categoryArticles),
-                ],
+                ),
               ),
             ),
           );

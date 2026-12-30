@@ -92,7 +92,12 @@ class LibraryScreen extends ConsumerWidget {
                         return Card(
                           key: ValueKey(category),
                           margin: const EdgeInsets.only(bottom: 12),
-                          shape: const Border(),
+                          clipBehavior: Clip.antiAlias,
+                          color: colorScheme.surfaceContainerLow,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: BorderSide(color: colorScheme.outlineVariant),
+                          ),
                           elevation: 0,
                           child: ExpansionTile(
                             leading: ReorderableDragStartListener(

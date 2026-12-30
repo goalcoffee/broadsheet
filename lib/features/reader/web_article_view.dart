@@ -9,6 +9,7 @@ import '../../models/feed_item.dart';
 import '../../services/article_extractor_service.dart';
 import '../library/library_provider.dart';
 import 'article_header.dart';
+import 'reader_markdown_style.dart';
 
 class WebArticleView extends ConsumerStatefulWidget {
   final FeedItem article;
@@ -98,16 +99,20 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final typoTheme = ref.watch(typographyThemeProvider);
+    final textSize = ref.watch(readerTextSizeProvider);
+    final lineSpacing = ref.watch(readerLineSpacingProvider);
+    final dimImages = ref.watch(dimImagesInDarkModeProvider);
 
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24.0, 16.0, 24.0, 108.0),
+        padding: const EdgeInsets.fromLTRB(24.0, 20.0, 24.0, 108.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ArticleHeader(article: widget.article, isWebReader: true),
-            const Divider(height: 48, thickness: 1),
+            const Divider(height: 44, thickness: 1),
             if (_isLoading)
               const Center(
                 child: Padding(
@@ -154,30 +159,25 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
               MarkdownBody(
                 data: _scrapedBody,
                 selectable: true,
-                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                  p: theme.textTheme.bodyLarge?.copyWith(
-                    height: 1.7,
-                    letterSpacing: 0.3,
-                    fontSize: 16,
-                    color: colorScheme.onSurface,
-                  ),
-                  a: TextStyle(
-                    color: colorScheme.primary,
-                    decoration: TextDecoration.underline,
-                  ),
+                styleSheet: buildReaderMarkdownStyleSheet(
+                  theme,
+                  typoTheme: typoTheme,
+                  textSize: textSize,
+                  lineSpacing: lineSpacing,
                 ),
                 imageBuilder: (uri, title, alt) {
                   return Container(
                     margin: const EdgeInsets.symmetric(vertical: 16.0),
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8.0),
+                      borderRadius: BorderRadius.circular(10.0),
                     ),
                     child: ArticleNetworkImage(
                       imageUrl: uri.toString(),
                       fit: BoxFit.cover,
-                      logicalCacheWidth: 720,
+                      logicalCacheWidth: 650,
                       showLoadingIndicator: true,
+                      dimInDarkMode: dimImages,
                     ),
                   );
                 },

@@ -15,10 +15,10 @@
   Configure each feed to open in **Feed Contents View**, full-text **Web Reader View** (local HTML readability extraction to Markdown with automatic fallback), or your **External Browser**, with one-tap switching inside the reader.
 - **Offline-First Caching**
   Feeds, articles, and extracted reader bodies are stored locally in Hive for instant startup and offline reading, with bounded concurrent syncing and automatic cache pruning.
-- **Editorial Appearance & Typography**
-  - **6 Color Themes:** Espresso, Leaf, Parchment, Slate, Terracotta, and Printing Press
-  - **3 Typography Pairings:** Literature (*Playfair Display + Merriweather*), Cozy (*Fraunces + Literata*), and Space (*Syne + Newsreader*)
-  - **Theme Modes:** System, Light, and Dark
+- **Editorial Appearance & Reading Comfort**
+  - **9 WCAG-Verified Color Themes:** Espresso, Parchment, Leaf, Slate, Nord Mist, Dusk, Terracotta, Printing Press, and OLED Night
+  - **5 Typography Pairings:** Literature (*Playfair Display + Merriweather*), Cozy (*Fraunces + Literata*), Modern Sans (*Plus Jakarta Sans + Source Sans 3*), Clarity (*Atkinson Hyperlegible*), and Space (*Syne + Newsreader*)
+  - **In-Reader `Aa` Controls:** Adjust text size, line spacing, dark-mode image dimming, theme mode, palette, and typography live while reading
 - **Portable Subscriptions (OPML)**
   Import and export your categorized feed library as standard `.opml` files.
 - **Responsive Design**

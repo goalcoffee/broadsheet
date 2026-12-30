@@ -139,8 +139,12 @@ class FeedHomeScreen extends ConsumerWidget {
       data: (articles) {
         return LayoutBuilder(
           builder: (context, constraints) {
+            final double editorialMaxWidth =
+                constraints.maxWidth > 1120.0 ? 1120.0 : constraints.maxWidth;
+            final double horizontalMargin =
+                ((constraints.maxWidth - editorialMaxWidth) / 2) + 16.0;
             final double contentWidth =
-                (constraints.maxWidth - 32.0).clamp(0.0, double.infinity);
+                (editorialMaxWidth - 32.0).clamp(0.0, double.infinity);
 
             return RefreshIndicator(
               onRefresh: () =>
@@ -241,7 +245,12 @@ class FeedHomeScreen extends ConsumerWidget {
                     )
                   else
                     SliverPadding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalMargin,
+                        16.0,
+                        horizontalMargin,
+                        32.0,
+                      ),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate((context, index) {
                           final category = categories[index];
@@ -261,9 +270,16 @@ class FeedHomeScreen extends ConsumerWidget {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Divider(color: Theme.of(context).dividerColor),
+                              Divider(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
+                              ),
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 6.0),
+                                padding: const EdgeInsets.only(
+                                  top: 4.0,
+                                  bottom: 10.0,
+                                ),
                                 child: Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
@@ -307,7 +323,7 @@ class FeedHomeScreen extends ConsumerWidget {
                               DynamicArticleLayout(
                                 categoryArticles: categoryArticles,
                               ),
-                              const SizedBox(height: 24),
+                              const SizedBox(height: 36),
                             ],
                           );
                         }, childCount: categories.length),

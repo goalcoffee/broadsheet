@@ -872,7 +872,7 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
 );
 
-// --- Typography Theme Provider (Literature, Space, Cozy) ---
+// --- Typography Theme Provider (Literature, Cozy, Modern Sans, Clarity, Space) ---
 class TypographyThemeNotifier extends Notifier<TypographyTheme> {
   @override
   TypographyTheme build() {
@@ -883,20 +883,15 @@ class TypographyThemeNotifier extends Notifier<TypographyTheme> {
             )
             as String? ??
         'literature';
-    return _parseTypography(savedTypo);
+    return TypographyTheme.values.firstWhere(
+      (t) => t.name == savedTypo,
+      orElse: () => TypographyTheme.literature,
+    );
   }
 
   Future<void> setTypographyTheme(TypographyTheme typo) async {
     state = typo;
     await StorageBoxes.settings.put('typography_theme', typo.name);
-  }
-
-  TypographyTheme _parseTypography(String name) {
-    return switch (name) {
-      'space' => TypographyTheme.space,
-      'cozy' => TypographyTheme.cozy,
-      _ => TypographyTheme.literature,
-    };
   }
 }
 
@@ -905,7 +900,7 @@ final typographyThemeProvider =
       TypographyThemeNotifier.new,
     );
 
-// --- Color Theme Provider (Espresso, Leaf, Parchment, Slate, Terracotta, Printing Press) ---
+// --- Color Theme Provider (9 WCAG-verified calming palettes) ---
 class ColorThemeNotifier extends Notifier<AppColorTheme> {
   @override
   AppColorTheme build() {
@@ -913,26 +908,93 @@ class ColorThemeNotifier extends Notifier<AppColorTheme> {
         StorageBoxes.settings.get('color_theme', defaultValue: 'espresso')
             as String? ??
         'espresso';
-    return _parseColorTheme(savedColor);
+    return AppColorTheme.values.firstWhere(
+      (t) => t.name == savedColor,
+      orElse: () => AppColorTheme.espresso,
+    );
   }
 
   Future<void> setColorTheme(AppColorTheme theme) async {
     state = theme;
     await StorageBoxes.settings.put('color_theme', theme.name);
   }
-
-  AppColorTheme _parseColorTheme(String name) {
-    return switch (name) {
-      'leaf' => AppColorTheme.leaf,
-      'parchment' => AppColorTheme.parchment,
-      'slate' => AppColorTheme.slate,
-      'terracotta' => AppColorTheme.terracotta,
-      'printingPress' => AppColorTheme.printingPress,
-      _ => AppColorTheme.espresso,
-    };
-  }
 }
 
 final colorThemeProvider = NotifierProvider<ColorThemeNotifier, AppColorTheme>(
   ColorThemeNotifier.new,
 );
+
+// --- Reader Text Size Provider (Small, Medium, Large, XL) ---
+class ReaderTextSizeNotifier extends Notifier<ReaderTextSize> {
+  @override
+  ReaderTextSize build() {
+    final saved =
+        StorageBoxes.settings.get('reader_text_size', defaultValue: 'medium')
+            as String? ??
+        'medium';
+    return ReaderTextSize.values.firstWhere(
+      (s) => s.name == saved,
+      orElse: () => ReaderTextSize.medium,
+    );
+  }
+
+  Future<void> setTextSize(ReaderTextSize size) async {
+    state = size;
+    await StorageBoxes.settings.put('reader_text_size', size.name);
+  }
+}
+
+final readerTextSizeProvider =
+    NotifierProvider<ReaderTextSizeNotifier, ReaderTextSize>(
+      ReaderTextSizeNotifier.new,
+    );
+
+// --- Reader Line Spacing Provider (Compact, Comfortable, Relaxed) ---
+class ReaderLineSpacingNotifier extends Notifier<ReaderLineSpacing> {
+  @override
+  ReaderLineSpacing build() {
+    final saved =
+        StorageBoxes.settings.get(
+              'reader_line_spacing',
+              defaultValue: 'comfortable',
+            )
+            as String? ??
+        'comfortable';
+    return ReaderLineSpacing.values.firstWhere(
+      (s) => s.name == saved,
+      orElse: () => ReaderLineSpacing.comfortable,
+    );
+  }
+
+  Future<void> setLineSpacing(ReaderLineSpacing spacing) async {
+    state = spacing;
+    await StorageBoxes.settings.put('reader_line_spacing', spacing.name);
+  }
+}
+
+final readerLineSpacingProvider =
+    NotifierProvider<ReaderLineSpacingNotifier, ReaderLineSpacing>(
+      ReaderLineSpacingNotifier.new,
+    );
+
+// --- Dark-Mode Image Dimming Provider ---
+class DimImagesInDarkModeNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final saved = StorageBoxes.settings.get(
+      'dim_images_dark_mode',
+      defaultValue: true,
+    );
+    return saved is bool ? saved : true;
+  }
+
+  Future<void> setDimImages(bool enabled) async {
+    state = enabled;
+    await StorageBoxes.settings.put('dim_images_dark_mode', enabled);
+  }
+}
+
+final dimImagesInDarkModeProvider =
+    NotifierProvider<DimImagesInDarkModeNotifier, bool>(
+      DimImagesInDarkModeNotifier.new,
+    );
