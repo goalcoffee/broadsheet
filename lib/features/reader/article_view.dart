@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:html2md/html2md.dart' as html2md;
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
