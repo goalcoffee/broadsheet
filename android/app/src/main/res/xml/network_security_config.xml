@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Broadsheet subscribes to arbitrary user-provided RSS/Atom feeds and renders
+  embedded article images, some of which are still hosted over legacy HTTP.
+  We explicitly declare cleartextTrafficPermitted here while trusting only
+  system certificate authorities.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

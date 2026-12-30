@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
 
 class MagazineEditorialLayout extends StatelessWidget {
@@ -23,10 +24,11 @@ class MagazineEditorialLayout extends StatelessWidget {
     final tertiaryArticles = categoryArticles.length > 2
         ? categoryArticles.sublist(2)
         : <FeedItem>[];
+    final colorScheme = Theme.of(context).colorScheme;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        bool isWide = constraints.maxWidth >= 768;
+        final bool isWide = constraints.maxWidth >= 768;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,10 +38,14 @@ class MagazineEditorialLayout extends StatelessWidget {
                 ? _buildWideLeadSpread(context, leadArticle, secondaryArticle)
                 : Column(
                     children: [
-                      _buildNarrowLeadSpread(leadArticle),
+                      _buildNarrowLeadSpread(
+                        context,
+                        leadArticle,
+                        constraints.maxWidth,
+                      ),
                       if (secondaryArticle != null) ...[
                         const SizedBox(height: 24),
-                        _buildNarrowSecondaryCard(secondaryArticle),
+                        _buildNarrowSecondaryCard(context, secondaryArticle),
                       ],
                     ],
                   ),
@@ -52,11 +58,11 @@ class MagazineEditorialLayout extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
                   'MORE ${categoryArticles[0].category.toUpperCase()} STORIES',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 2.5,
                     fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                    color: colorScheme.outline,
                   ),
                 ),
               ),
@@ -90,7 +96,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                     )
                   : Column(
                       children: [
-                        for (var article in tertiaryArticles) ...[
+                        for (final article in tertiaryArticles) ...[
                           _buildThumbnailVignetteCard(context, article),
                           const SizedBox(height: 16),
                         ],
@@ -103,9 +109,14 @@ class MagazineEditorialLayout extends StatelessWidget {
     );
   }
 
-  Widget _buildWideLeadSpread(BuildContext context, FeedItem lead, FeedItem? secondary) {
+  Widget _buildWideLeadSpread(
+    BuildContext context,
+    FeedItem lead,
+    FeedItem? secondary,
+  ) {
     final bool hasLeadImage = lead.imageUrl.isNotEmpty;
-    final outlineColor = Theme.of(context).colorScheme.outline.withValues(alpha: 0.3);
+    final colorScheme = Theme.of(context).colorScheme;
+    final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
 
     return SizedBox(
       height: 440,
@@ -123,14 +134,11 @@ class MagazineEditorialLayout extends StatelessWidget {
                           bottom: 40,
                           left: 0,
                           right: 40,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.grey[200],
-                              image: DecorationImage(
-                                image: NetworkImage(lead.imageUrl),
-                                fit: BoxFit.cover,
-                              ),
-                            ),
+                          child: ArticleNetworkImage(
+                            imageUrl: lead.imageUrl,
+                            logicalCacheWidth: 700,
+                            width: double.infinity,
+                            height: double.infinity,
                           ),
                         ),
                         Positioned(
@@ -140,7 +148,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surface,
+                              color: colorScheme.surface,
                               border: Border.all(color: outlineColor),
                               boxShadow: [
                                 BoxShadow(
@@ -156,11 +164,11 @@ class MagazineEditorialLayout extends StatelessWidget {
                               children: [
                                 Text(
                                   lead.feed.toUpperCase(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
                                     letterSpacing: 2.0,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.black54,
+                                    color: colorScheme.outline,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -182,7 +190,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey[600],
+                                    color: colorScheme.onSurfaceVariant,
                                     height: 1.3,
                                   ),
                                 ),
@@ -195,7 +203,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                   : Container(
                       padding: const EdgeInsets.all(36),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
+                        color: colorScheme.surface,
                         border: Border.all(color: outlineColor),
                         boxShadow: [
                           BoxShadow(
@@ -211,11 +219,11 @@ class MagazineEditorialLayout extends StatelessWidget {
                         children: [
                           Text(
                             lead.feed.toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
                               letterSpacing: 2.0,
                               fontWeight: FontWeight.bold,
-                              color: Colors.black54,
+                              color: colorScheme.outline,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -237,7 +245,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.grey[600],
+                              color: colorScheme.onSurfaceVariant,
                               height: 1.4,
                             ),
                           ),
@@ -256,25 +264,24 @@ class MagazineEditorialLayout extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (secondary.imageUrl.isNotEmpty)
-                      Container(
+                      SizedBox(
                         height: 200,
                         width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Colors.grey[200],
-                          image: DecorationImage(
-                            image: NetworkImage(secondary.imageUrl),
-                            fit: BoxFit.cover,
-                          ),
+                        child: ArticleNetworkImage(
+                          imageUrl: secondary.imageUrl,
+                          logicalCacheWidth: 480,
+                          width: double.infinity,
+                          height: 200,
                         ),
                       ),
                     const SizedBox(height: 16),
                     Text(
                       secondary.feed.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         letterSpacing: 2.0,
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey,
+                        color: colorScheme.outline,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -295,7 +302,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[600],
+                        color: colorScheme.onSurfaceVariant,
                         height: 1.3,
                       ),
                     ),
@@ -308,31 +315,37 @@ class MagazineEditorialLayout extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrowLeadSpread(FeedItem lead) {
+  Widget _buildNarrowLeadSpread(
+    BuildContext context,
+    FeedItem lead,
+    double maxWidth,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return GestureDetector(
       onTap: () => onArticleTap?.call(lead),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (lead.imageUrl.isNotEmpty)
-            Container(
+            SizedBox(
               height: 260,
               width: double.infinity,
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: NetworkImage(lead.imageUrl),
-                  fit: BoxFit.cover,
-                ),
+              child: ArticleNetworkImage(
+                imageUrl: lead.imageUrl,
+                logicalCacheWidth: maxWidth,
+                width: double.infinity,
+                height: 260,
               ),
             ),
           const SizedBox(height: 16),
           Text(
             lead.feed.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               letterSpacing: 2.0,
               fontWeight: FontWeight.bold,
-              color: Colors.grey,
+              color: colorScheme.outline,
             ),
           ),
           const SizedBox(height: 6),
@@ -351,7 +364,7 @@ class MagazineEditorialLayout extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
-              color: Colors.grey[600],
+              color: colorScheme.onSurfaceVariant,
               height: 1.4,
             ),
           ),
@@ -360,22 +373,22 @@ class MagazineEditorialLayout extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrowSecondaryCard(FeedItem article) {
+  Widget _buildNarrowSecondaryCard(BuildContext context, FeedItem article) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return GestureDetector(
       onTap: () => onArticleTap?.call(article),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (article.imageUrl.isNotEmpty)
-            Container(
-              width: 100,
-              height: 80,
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: NetworkImage(article.imageUrl),
-                  fit: BoxFit.cover,
-                ),
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: ArticleNetworkImage(
+                imageUrl: article.imageUrl,
+                width: 100,
+                height: 80,
+                logicalCacheWidth: 100,
               ),
             ),
           Expanded(
@@ -384,10 +397,10 @@ class MagazineEditorialLayout extends StatelessWidget {
               children: [
                 Text(
                   article.feed.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 9,
                     letterSpacing: 1.5,
-                    color: Colors.grey,
+                    color: colorScheme.outline,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -408,7 +421,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 10,
-                    color: Colors.grey[600],
+                    color: colorScheme.onSurfaceVariant,
                     height: 1.3,
                   ),
                 ),
@@ -421,28 +434,23 @@ class MagazineEditorialLayout extends StatelessWidget {
   }
 
   Widget _buildThumbnailVignetteCard(BuildContext context, FeedItem article) {
-    final outlineColor = Theme.of(context).colorScheme.outline.withValues(alpha: 0.3);
+    final colorScheme = Theme.of(context).colorScheme;
+    final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
 
     return InkWell(
       onTap: () => onArticleTap?.call(article),
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: outlineColor),
-        ),
+        decoration: BoxDecoration(border: Border.all(color: outlineColor)),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (article.imageUrl.isNotEmpty) ...[
-              Container(
+              ArticleNetworkImage(
+                imageUrl: article.imageUrl,
                 width: 70,
                 height: 70,
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: NetworkImage(article.imageUrl),
-                    fit: BoxFit.cover,
-                  ),
-                ),
+                logicalCacheWidth: 70,
               ),
               const SizedBox(width: 12),
             ],
@@ -455,7 +463,7 @@ class MagazineEditorialLayout extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 9,
                       letterSpacing: 1.2,
-                      color: Colors.grey[500],
+                      color: colorScheme.outline,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

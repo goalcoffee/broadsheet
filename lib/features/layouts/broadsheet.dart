@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
 
 class BroadsheetFeatureList extends StatelessWidget {
@@ -28,11 +31,14 @@ class BroadsheetFeatureList extends StatelessWidget {
         if (i != leadIndex) categoryArticles[i],
     ];
 
-    final outlineColor = Theme.of(context).colorScheme.outline.withValues(alpha: 0.3);
+    final colorScheme = Theme.of(context).colorScheme;
+    final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
+    final mutedTextColor = colorScheme.onSurfaceVariant;
+    final subtleMetaColor = colorScheme.outline;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        bool isWide = constraints.maxWidth >= 800;
+        final bool isWide = constraints.maxWidth >= 800;
 
         if (isWide) {
           final double imageLinkHeight = leadArticle.imageUrl.isNotEmpty
@@ -43,11 +49,14 @@ class BroadsheetFeatureList extends StatelessWidget {
           const double itemHeight = 78.0;
           const double headerHeight = 36.0;
 
-          final int dynamicCapacity =
-              ((estimatedLeftHeight - headerHeight) / itemHeight).floor().clamp(
-                2,
-                supportingArticles.length,
-              );
+          final int dynamicCapacity = supportingArticles.isEmpty
+              ? 0
+              : ((estimatedLeftHeight - headerHeight) / itemHeight)
+                    .floor()
+                    .clamp(
+                      math.min(2, supportingArticles.length),
+                      supportingArticles.length,
+                    );
 
           final sideArticles = supportingArticles
               .take(dynamicCapacity)
@@ -82,11 +91,11 @@ class BroadsheetFeatureList extends StatelessWidget {
                                   height: 280,
                                   width: double.infinity,
                                   margin: const EdgeInsets.only(bottom: 12),
-                                  child: Image.network(
-                                    leadArticle.imageUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) =>
-                                        Container(color: Colors.grey[200]),
+                                  child: ArticleNetworkImage(
+                                    imageUrl: leadArticle.imageUrl,
+                                    logicalCacheWidth: 700,
+                                    height: 280,
+                                    width: double.infinity,
                                   ),
                                 ),
                               Text(
@@ -105,7 +114,7 @@ class BroadsheetFeatureList extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.grey[700],
+                                  color: mutedTextColor,
                                   height: 1.4,
                                 ),
                               ),
@@ -115,7 +124,7 @@ class BroadsheetFeatureList extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.grey[500],
+                                  color: subtleMetaColor,
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -123,69 +132,70 @@ class BroadsheetFeatureList extends StatelessWidget {
                           ),
                         ),
                       ),
-
-                      const SizedBox(width: 24),
-                      Container(width: 1, color: outlineColor),
-                      const SizedBox(width: 24),
-
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'MORE ${categoryArticles.first.category.toUpperCase()} STORIES',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
-                                color: Colors.black54,
-                              ),
-                            ),
-                            Divider(
-                              thickness: 1.5,
-                              color: outlineColor,
-                              height: 12,
-                            ),
-                            for (int i = 0; i < sideArticles.length; i++) ...[
-                              if (i > 0) Divider(height: 14, color: outlineColor),
-                              InkWell(
-                                onTap: () =>
-                                    onArticleTap?.call(sideArticles[i]),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      sideArticles[i].title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.bold,
-                                        height: 1.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      sideArticles[i].subtitle,
-                                      maxLines: 4,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                  ],
+                      if (sideArticles.isNotEmpty) ...[
+                        const SizedBox(width: 24),
+                        Container(width: 1, color: outlineColor),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'MORE ${categoryArticles.first.category.toUpperCase()} STORIES',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.2,
+                                  color: mutedTextColor,
                                 ),
                               ),
+                              Divider(
+                                thickness: 1.5,
+                                color: outlineColor,
+                                height: 12,
+                              ),
+                              for (int i = 0; i < sideArticles.length; i++) ...[
+                                if (i > 0)
+                                  Divider(height: 14, color: outlineColor),
+                                InkWell(
+                                  onTap: () =>
+                                      onArticleTap?.call(sideArticles[i]),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        sideArticles[i].title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.bold,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        sideArticles[i].subtitle,
+                                        maxLines: 4,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: mutedTextColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
-
                 if (bottomArticles.isNotEmpty) ...[
                   const SizedBox(height: 24),
                   Divider(thickness: 1.5, color: outlineColor, height: 1),
@@ -238,7 +248,7 @@ class BroadsheetFeatureList extends StatelessWidget {
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                color: Colors.grey[600],
+                                                color: mutedTextColor,
                                               ),
                                             ),
                                           ],
@@ -270,11 +280,11 @@ class BroadsheetFeatureList extends StatelessWidget {
                         height: 200,
                         width: double.infinity,
                         margin: const EdgeInsets.only(bottom: 12),
-                        child: Image.network(
-                          leadArticle.imageUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              Container(color: Colors.grey[200]),
+                        child: ArticleNetworkImage(
+                          imageUrl: leadArticle.imageUrl,
+                          logicalCacheWidth: constraints.maxWidth,
+                          height: 200,
+                          width: double.infinity,
                         ),
                       ),
                     Text(
@@ -289,48 +299,51 @@ class BroadsheetFeatureList extends StatelessWidget {
                       leadArticle.subtitle,
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                      style: TextStyle(fontSize: 13, color: mutedTextColor),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 32, color: outlineColor),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: supportingArticles.length,
-                separatorBuilder: (_, _) => Divider(height: 24, color: outlineColor),
-                itemBuilder: (context, index) {
-                  final article = supportingArticles[index];
-                  return InkWell(
-                    onTap: () => onArticleTap?.call(article),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          article.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
+              if (supportingArticles.isNotEmpty) ...[
+                Divider(height: 32, color: outlineColor),
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: supportingArticles.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 24, color: outlineColor),
+                  itemBuilder: (context, index) {
+                    final article = supportingArticles[index];
+                    return InkWell(
+                      onTap: () => onArticleTap?.call(article),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            article.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          article.subtitle,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey[600],
+                          const SizedBox(height: 4),
+                          Text(
+                            article.subtitle,
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: mutedTextColor,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
             ],
           );
         }

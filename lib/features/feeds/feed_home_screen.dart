@@ -3,70 +3,74 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/feed_item.dart';
-import '../library/library_provider.dart';
 import '../layouts/dynamic_article_layout.dart';
+import '../library/library_provider.dart';
 import 'category_feed_screen.dart';
 
 class FeedHomeScreen extends ConsumerWidget {
   const FeedHomeScreen({super.key});
 
-  /// Helper to select up to 10 articles for a category with feed representation limits:
-  /// No single feed should make up more than 5 articles unless unavoidable.
-  List<dynamic> _getBalancedCategoryArticles(
-    List<dynamic> allArticles,
-    String category,
-  ) {
-    // 1. Filter articles belonging to this category
-    final categoryArticles = allArticles
-        .where((a) => a.category.toLowerCase() == category.toLowerCase())
-        .toList();
+  static final DateFormat _editionDateFormat = DateFormat('EEEE, MMMM d, yyyy');
 
-    if (categoryArticles.isEmpty) return [];
+  /// Selects up to [targetCount] articles for a category while limiting any
+  /// single source feed to [maxPerFeed] articles unless overflow is needed.
+  static List<FeedItem> getBalancedCategoryArticles(
+    List<FeedItem> allArticles,
+    String category, {
+    int maxPerFeed = 5,
+    int targetCount = 10,
+  }) {
+    final lowerCategory = category.toLowerCase();
+    final Map<String, List<FeedItem>> feedGroups = {};
 
-    // 2. Group articles by their source feed
-    final Map<String, List<dynamic>> feedGroups = {};
-    for (var article in categoryArticles) {
-      feedGroups.putIfAbsent(article.feed, () => []).add(article);
+    for (final article in allArticles) {
+      if (article.category.toLowerCase() == lowerCategory) {
+        feedGroups.putIfAbsent(article.feed, () => []).add(article);
+      }
     }
 
-    List<dynamic> selectedArticles = [];
-    const int maxPerFeed = 5;
-    const int targetCount = 10;
+    if (feedGroups.isEmpty) return const [];
 
-    // Pass 1: Take up to `maxPerFeed` from each feed
+    final List<FeedItem> selectedArticles = [];
+    final Map<String, int> cursors = {
+      for (final key in feedGroups.keys) key: 0,
+    };
+
+    // Pass 1: Round-robin up to maxPerFeed per feed.
     bool addedAny;
     do {
       addedAny = false;
-      for (var entry in feedGroups.entries) {
+      for (final entry in feedGroups.entries) {
         final feedName = entry.key;
         final articles = entry.value;
+        final cursor = cursors[feedName]!;
 
-        // Count how many we already took from this feed
-        final currentCountFromFeed = selectedArticles
-            .where((a) => a.feed == feedName)
-            .length;
-
-        if (currentCountFromFeed < maxPerFeed && articles.isNotEmpty) {
-          selectedArticles.add(articles.removeAt(0));
+        if (cursor < maxPerFeed && cursor < articles.length) {
+          selectedArticles.add(articles[cursor]);
+          cursors[feedName] = cursor + 1;
           addedAny = true;
           if (selectedArticles.length >= targetCount) break;
         }
       }
     } while (addedAny && selectedArticles.length < targetCount);
 
-    // Pass 2: If we still haven't reached 10 and some feeds have remaining articles exceeding 5,
-    // pull them in to fill up to 10 (unavoidable overflow case)
+    // Pass 2: Fill remaining slots if total < targetCount.
     if (selectedArticles.length < targetCount) {
-      for (var entry in feedGroups.entries) {
+      for (final entry in feedGroups.entries) {
+        final feedName = entry.key;
         final articles = entry.value;
-        while (articles.isNotEmpty && selectedArticles.length < targetCount) {
-          selectedArticles.add(articles.removeAt(0));
+        var cursor = cursors[feedName]!;
+
+        while (cursor < articles.length &&
+            selectedArticles.length < targetCount) {
+          selectedArticles.add(articles[cursor]);
+          cursor++;
         }
+        cursors[feedName] = cursor;
         if (selectedArticles.length >= targetCount) break;
       }
     }
 
-    // Sort final selection by publication date descending
     selectedArticles.sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
     return selectedArticles;
   }
@@ -74,19 +78,8 @@ class FeedHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final articlesAsync = ref.watch(articlesProvider);
-    final feeds = ref.watch(libraryProvider);
-    final categories = feeds.map((f) => f.category).toSet().toList();
-    final libraryNotifier = ref.read(libraryProvider.notifier);
-    final savedOrder = libraryNotifier.categoryOrder;
-    final bool isWide = MediaQuery.of(context).size.width >= 840;
-
-    categories.sort((a, b) {
-      int indexA = savedOrder.indexOf(a);
-      int indexB = savedOrder.indexOf(b);
-      if (indexA == -1) indexA = 999;
-      if (indexB == -1) indexB = 999;
-      return indexA.compareTo(indexB);
-    });
+    final categories = ref.watch(orderedCategoriesProvider);
+    final bool isWide = MediaQuery.sizeOf(context).width >= 840;
 
     return articlesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -96,7 +89,11 @@ class FeedHomeScreen extends ConsumerWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
+              Icon(
+                Icons.cloud_off,
+                size: 64,
+                color: Theme.of(context).colorScheme.outline,
+              ),
               const SizedBox(height: 16),
               Text('Failed to sync feeds: $err', textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -116,7 +113,6 @@ class FeedHomeScreen extends ConsumerWidget {
               ref.read(articlesProvider.notifier).refreshArticles(),
           child: CustomScrollView(
             slivers: [
-              // Auto-hiding SliverAppBar
               SliverAppBar(
                 toolbarHeight: 80.0,
                 title: Column(
@@ -124,7 +120,7 @@ class FeedHomeScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const Text(
-                      'TODAY\'S EDITION',
+                      "TODAY'S EDITION",
                       style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 1.5,
@@ -133,7 +129,7 @@ class FeedHomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()),
+                      _editionDateFormat.format(DateTime.now()),
                       style: const TextStyle(fontSize: 16),
                     ),
                   ],
@@ -195,7 +191,6 @@ class FeedHomeScreen extends ConsumerWidget {
                       ]
                     : null,
               ),
-              // Category Content List or Empty State
               if (articles.isEmpty)
                 const SliverFillRemaining(
                   hasScrollBody: false,
@@ -215,7 +210,7 @@ class FeedHomeScreen extends ConsumerWidget {
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate((context, index) {
                       final category = categories[index];
-                      final categoryArticles = _getBalancedCategoryArticles(
+                      final categoryArticles = getBalancedCategoryArticles(
                         articles,
                         category,
                       );
@@ -233,11 +228,14 @@ class FeedHomeScreen extends ConsumerWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  category,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .displaySmall,
+                                Expanded(
+                                  child: Text(
+                                    category,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .displaySmall,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 TextButton(
                                   onPressed: () {
@@ -251,8 +249,8 @@ class FeedHomeScreen extends ConsumerWidget {
                                       ),
                                     );
                                   },
-                                  child: Row(
-                                    children: const [
+                                  child: const Row(
+                                    children: [
                                       Text('MORE'),
                                       SizedBox(width: 4),
                                       Icon(
@@ -266,9 +264,7 @@ class FeedHomeScreen extends ConsumerWidget {
                             ),
                           ),
                           DynamicArticleLayout(
-                            categoryArticles: List<FeedItem>.from(
-                              categoryArticles,
-                            ),
+                            categoryArticles: categoryArticles,
                           ),
                           const SizedBox(height: 24),
                         ],

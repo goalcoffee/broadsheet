@@ -322,7 +322,4 @@ class AppTheme {
       ),
     );
   }
-
-  static ThemeData get lightTheme => getTheme(Brightness.light, TypographyTheme.cozy, colorTheme: AppColorTheme.espresso);
-  static ThemeData get darkTheme => getTheme(Brightness.dark, TypographyTheme.cozy, colorTheme: AppColorTheme.espresso);
 }

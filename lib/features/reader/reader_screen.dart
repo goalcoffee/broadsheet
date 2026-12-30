@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/feed_item.dart';
 import '../../models/feed_source.dart';
@@ -45,10 +45,21 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
   }
 
   Future<void> _openInBrowser() async {
-    final uri = Uri.parse(widget.article.link);
-    if (await canLaunchUrl(uri)) {
+    final uri = Uri.tryParse(widget.article.link);
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
+  }
+
+  void _shareArticle() {
+    final shareText = widget.article.link.isNotEmpty
+        ? '${widget.article.title}\n${widget.article.link}'
+        : widget.article.title;
+    SharePlus.instance.share(
+      ShareParams(text: shareText, subject: widget.article.title),
+    );
   }
 
   @override
@@ -61,7 +72,6 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
           : Container(height: 24, width: 1, color: colorScheme.outlineVariant);
 
       final children = [
-        // 1. Back button
         IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
@@ -70,7 +80,6 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
         const SizedBox(width: 4, height: 4),
         divider,
         const SizedBox(width: 4, height: 4),
-        // 2. View toggle (Article icon switches to reader view, RSS icon switches to feed contents view)
         IconButton(
           icon: Icon(
             _useWebReader ? Icons.rss_feed : Icons.article_outlined,
@@ -83,7 +92,6 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
         const SizedBox(width: 4, height: 4),
         divider,
         const SizedBox(width: 4, height: 4),
-        // 3. Open in external browser (web/planet icon)
         IconButton(
           icon: const Icon(Icons.public),
           onPressed: _openInBrowser,
@@ -92,14 +100,9 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
         const SizedBox(width: 4, height: 4),
         divider,
         const SizedBox(width: 4, height: 4),
-        // 4. Share button
         IconButton(
           icon: const Icon(Icons.share_outlined),
-          onPressed: () {
-            SharePlus.instance.share(
-              ShareParams(text: widget.article.title),
-            );
-          },
+          onPressed: _shareArticle,
           tooltip: 'Share Article',
         ),
       ];
@@ -154,10 +157,15 @@ class _ArticleReaderScreenState extends ConsumerState<ArticleReaderScreen> {
                 )
               else
                 Positioned(
-                  bottom: 28,
+                  bottom: 16,
                   left: 0,
                   right: 0,
-                  child: Center(child: buildActionButtons(isVertical: false)),
+                  child: SafeArea(
+                    top: false,
+                    child: Center(
+                      child: buildActionButtons(isVertical: false),
+                    ),
+                  ),
                 ),
             ],
           );

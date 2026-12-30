@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive/hive.dart';
 
-import '../../core/theme.dart';
 import '../features/library/library_provider.dart';
+import '../services/storage_boxes.dart';
+import 'theme.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  Future<int> _getCacheCount() async {
-    final box = await Hive.openBox('articles_box');
-    return box.length;
-  }
-
   Future<void> _clearCache(BuildContext context, WidgetRef ref) async {
+    final colorScheme = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -28,16 +24,14 @@ class SettingsScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Clear', style: TextStyle(color: Colors.red)),
+            child: Text('Clear', style: TextStyle(color: colorScheme.error)),
           ),
         ],
       ),
     );
 
     if (confirmed == true) {
-      final box = await Hive.openBox('articles_box');
-      await box.clear();
-      // Refresh articles provider state
+      await StorageBoxes.articles.clear();
       ref.invalidate(articlesProvider);
 
       if (context.mounted) {
@@ -48,13 +42,34 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  String _formatColorThemeLabel(AppColorTheme theme) {
+    return switch (theme) {
+      AppColorTheme.espresso => 'Espresso',
+      AppColorTheme.leaf => 'Leaf',
+      AppColorTheme.parchment => 'Parchment',
+      AppColorTheme.slate => 'Slate',
+      AppColorTheme.terracotta => 'Terracotta',
+      AppColorTheme.printingPress => 'Printing Press',
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final typoTheme = ref.watch(typographyThemeProvider);
     final colorTheme = ref.watch(colorThemeProvider);
-    final outlineColor = Theme.of(context).colorScheme.outline
-        .withValues(alpha: 0.3);
+    // Watch articlesProvider so the cached article count updates live after clearing or syncing.
+    ref.watch(articlesProvider);
+    final cachedArticleCount = StorageBoxes.articles.length;
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
+    final sectionHeaderStyle = TextStyle(
+      fontSize: 10,
+      letterSpacing: 1.5,
+      fontWeight: FontWeight.bold,
+      color: colorScheme.outline,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -71,18 +86,9 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         children: [
           // --- APPEARANCE SECTION ---
-          const Text(
-            'APPEARANCE',
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
+          Text('APPEARANCE', style: sectionHeaderStyle),
           const SizedBox(height: 12),
 
-          // App Theme Mode Selector (System / Light / Dark)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Theme Mode'),
@@ -107,40 +113,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
           Divider(color: outlineColor),
 
-          // Color Theme Selector (Espresso, Leaf, Parchment, Slate)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Color Theme'),
-            subtitle: Text('Current: ${colorTheme.name.toUpperCase()}'),
+            subtitle: Text(
+              'Current: ${_formatColorThemeLabel(colorTheme).toUpperCase()}',
+            ),
             trailing: DropdownButton<AppColorTheme>(
               value: colorTheme,
               underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(
-                  value: AppColorTheme.espresso,
-                  child: Text('Espresso'),
-                ),
-                DropdownMenuItem(
-                  value: AppColorTheme.leaf,
-                  child: Text('Leaf'),
-                ),
-                DropdownMenuItem(
-                  value: AppColorTheme.parchment,
-                  child: Text('Parchment'),
-                ),
-                DropdownMenuItem(
-                  value: AppColorTheme.slate,
-                  child: Text('Slate'),
-                ),
-                DropdownMenuItem(
-                  value: AppColorTheme.terracotta,
-                  child: Text('Terracotta'),
-                ),
-                DropdownMenuItem(
-                  value: AppColorTheme.printingPress,
-                  child: Text('Printing Press'),
-                ),
-              ],
+              items: AppColorTheme.values
+                  .map(
+                    (theme) => DropdownMenuItem(
+                      value: theme,
+                      child: Text(_formatColorThemeLabel(theme)),
+                    ),
+                  )
+                  .toList(),
               onChanged: (theme) {
                 if (theme != null) {
                   ref.read(colorThemeProvider.notifier).setColorTheme(theme);
@@ -150,7 +139,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
           Divider(color: outlineColor),
 
-          // Typography Theme Selector
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Typography Theme'),
@@ -185,65 +173,26 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 32),
 
           // --- STORAGE & DATA SECTION ---
-          const Text(
-            'STORAGE & DATA',
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
+          Text('STORAGE & DATA', style: sectionHeaderStyle),
           const SizedBox(height: 12),
 
-          FutureBuilder<int>(
-            future: _getCacheCount(),
-            builder: (context, snapshot) {
-              final count = snapshot.data ?? 0;
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Clear Article Cache'),
-                subtitle: Text('$count cached articles stored locally'),
-                trailing: OutlinedButton(
-                  onPressed: () => _clearCache(context, ref),
-                  child: const Text('Clear Cache'),
-                ),
-              );
-            },
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Clear Article Cache'),
+            subtitle: Text('$cachedArticleCount cached articles stored locally'),
+            trailing: OutlinedButton(
+              onPressed: () => _clearCache(context, ref),
+              child: const Text('Clear Cache'),
+            ),
           ),
           Divider(color: outlineColor),
 
           const SizedBox(height: 32),
 
-          // --- ABOUT SECTION ---
-          const Text(
-            'ABOUT',
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Newspaper Reader'),
-            subtitle: Text('Version 1.0.0 • Offline-First RSS Client'),
-          ),
-          const SizedBox(height: 32),
-          const Text(
-            'SUBSCRIPTIONS (OPML)',
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
+          // --- SUBSCRIPTIONS (OPML) SECTION ---
+          Text('SUBSCRIPTIONS (OPML)', style: sectionHeaderStyle),
           const SizedBox(height: 12),
 
-          // Export OPML Tile
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Export Subscriptions'),
@@ -270,7 +219,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
           Divider(color: outlineColor),
 
-          // Import OPML Tile
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Import Subscriptions'),
@@ -281,17 +229,29 @@ class SettingsScreen extends ConsumerWidget {
                     .read(libraryProvider.notifier)
                     .importOpml();
                 if (context.mounted) {
-                  String message = count > 0
+                  final message = count > 0
                       ? 'Successfully imported $count new feeds.'
                       : (count == 0
                             ? 'No new feeds imported.'
                             : 'Import failed.');
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(message)));
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(message)));
                 }
               },
               child: const Text('Import'),
             ),
+          ),
+
+          const SizedBox(height: 32),
+
+          // --- ABOUT SECTION ---
+          Text('ABOUT', style: sectionHeaderStyle),
+          const SizedBox(height: 12),
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Broadsheet'),
+            subtitle: Text('Version 1.0.0 • Offline-First RSS Reader'),
           ),
         ],
       ),
