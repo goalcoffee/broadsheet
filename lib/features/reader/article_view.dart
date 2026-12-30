@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html2md/html2md.dart' as html2md;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme.dart';
 import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
 import '../library/library_provider.dart';
@@ -91,12 +92,25 @@ class _ArticleViewState extends ConsumerState<ArticleView> {
             ],
 
             if (article.subtitle.isNotEmpty)
-              Text(
-                article.subtitle,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontStyle: FontStyle.italic,
-                  color: colorScheme.onSurfaceVariant,
-                  height: 1.5,
+              Container(
+                padding: const EdgeInsets.only(left: 14, top: 2, bottom: 2),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: colorScheme.primary.withValues(alpha: 0.55),
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  article.subtitle,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: textSize.fontSize + 0.5,
+                    fontStyle: FontStyle.italic,
+                    letterSpacing: typoTheme.bodyLetterSpacing,
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.55,
+                  ),
                 ),
               ),
             const Divider(height: 44, thickness: 1),

@@ -9,6 +9,8 @@ import 'package:broadsheet/features/library/feed_parser_helper.dart';
 import 'package:broadsheet/features/library/library_provider.dart';
 import 'package:broadsheet/features/library/opml_helper.dart';
 import 'package:broadsheet/features/reader/article_header.dart';
+import 'package:broadsheet/features/reader/article_view.dart';
+import 'package:broadsheet/features/reader/reader_appearance_sheet.dart';
 import 'package:broadsheet/features/reader/reader_markdown_style.dart';
 import 'package:broadsheet/models/feed_item.dart';
 import 'package:broadsheet/models/feed_source.dart';
@@ -602,10 +604,106 @@ void main() {
         expect(mdStyle.p?.height, ReaderLineSpacing.relaxed.height);
       }
     });
+
+    testWidgets('ArticleView renders subtitle in body font under Literature theme', (
+      WidgetTester tester,
+    ) async {
+      final article = _makeArticle(id: 'sub1', feed: 'Literary Review');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            typographyThemeProvider.overrideWith(_FixedLiteratureNotifier.new),
+            readerTextSizeProvider.overrideWith(_FixedTextSizeNotifier.new),
+            readerLineSpacingProvider.overrideWith(
+              _FixedLineSpacingNotifier.new,
+            ),
+            dimImagesInDarkModeProvider.overrideWith(_FixedDimImagesNotifier.new),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.getTheme(
+              Brightness.light,
+              TypographyTheme.literature,
+            ),
+            home: Scaffold(body: ArticleView(article: article)),
+          ),
+        ),
+      );
+
+      final subtitleWidget = tester.widget<Text>(
+        find.text('Summary for article sub1'),
+      );
+      expect(subtitleWidget.style?.fontFamily, 'Merriweather');
+      expect(subtitleWidget.style?.fontStyle, FontStyle.italic);
+    });
+
+    testWidgets(
+      'ReaderAppearanceSheet keeps segment labels single-line on 360px phone',
+      (WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              themeModeProvider.overrideWith(_FixedThemeModeNotifier.new),
+              colorThemeProvider.overrideWith(_FixedColorThemeNotifier.new),
+              typographyThemeProvider.overrideWith(_FixedLiteratureNotifier.new),
+              readerTextSizeProvider.overrideWith(_FixedTextSizeNotifier.new),
+              readerLineSpacingProvider.overrideWith(
+                _FixedLineSpacingNotifier.new,
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.getTheme(
+                Brightness.light,
+                TypographyTheme.literature,
+              ),
+              home: const Scaffold(body: ReaderAppearanceSheet()),
+            ),
+          ),
+        );
+
+        final mediumSize = tester.getSize(find.text('Medium'));
+        final comfortableSize = tester.getSize(find.text('Comfortable'));
+        expect(mediumSize.height, lessThan(26));
+        expect(comfortableSize.height, lessThan(26));
+      },
+    );
   });
 }
 
 class _FakeRefreshNotifier extends RefreshNotifier {
   @override
   bool build() => false;
+}
+
+class _FixedThemeModeNotifier extends ThemeModeNotifier {
+  @override
+  ThemeMode build() => ThemeMode.light;
+}
+
+class _FixedColorThemeNotifier extends ColorThemeNotifier {
+  @override
+  AppColorTheme build() => AppColorTheme.espresso;
+}
+
+class _FixedLiteratureNotifier extends TypographyThemeNotifier {
+  @override
+  TypographyTheme build() => TypographyTheme.literature;
+}
+
+class _FixedTextSizeNotifier extends ReaderTextSizeNotifier {
+  @override
+  ReaderTextSize build() => ReaderTextSize.medium;
+}
+
+class _FixedLineSpacingNotifier extends ReaderLineSpacingNotifier {
+  @override
+  ReaderLineSpacing build() => ReaderLineSpacing.comfortable;
+}
+
+class _FixedDimImagesNotifier extends DimImagesInDarkModeNotifier {
+  @override
+  bool build() => true;
 }
