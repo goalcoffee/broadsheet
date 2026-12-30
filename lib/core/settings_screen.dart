@@ -42,31 +42,26 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  String _formatColorThemeLabel(AppColorTheme theme) {
-    return switch (theme) {
-      AppColorTheme.espresso => 'Espresso',
-      AppColorTheme.leaf => 'Leaf',
-      AppColorTheme.parchment => 'Parchment',
-      AppColorTheme.slate => 'Slate',
-      AppColorTheme.terracotta => 'Terracotta',
-      AppColorTheme.printingPress => 'Printing Press',
-    };
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final brightness = theme.brightness;
+
     final themeMode = ref.watch(themeModeProvider);
     final typoTheme = ref.watch(typographyThemeProvider);
     final colorTheme = ref.watch(colorThemeProvider);
-    // Watch articlesProvider so the cached article count updates live after clearing or syncing.
+    final textSize = ref.watch(readerTextSizeProvider);
+    final lineSpacing = ref.watch(readerLineSpacingProvider);
+    final dimImages = ref.watch(dimImagesInDarkModeProvider);
+
+    // Watch articlesProvider so cached article count stays live.
     ref.watch(articlesProvider);
     final cachedArticleCount = StorageBoxes.articles.length;
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final outlineColor = colorScheme.outline.withValues(alpha: 0.3);
     final sectionHeaderStyle = TextStyle(
-      fontSize: 10,
-      letterSpacing: 1.5,
+      fontSize: 10.5,
+      letterSpacing: 1.6,
       fontWeight: FontWeight.bold,
       color: colorScheme.outline,
     );
@@ -82,178 +77,478 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        children: [
-          // --- APPEARANCE SECTION ---
-          Text('APPEARANCE', style: sectionHeaderStyle),
-          const SizedBox(height: 12),
-
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Theme Mode'),
-            subtitle: Text('Current: ${themeMode.name.toUpperCase()}'),
-            trailing: DropdownButton<ThemeMode>(
-              value: themeMode,
-              underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(
-                  value: ThemeMode.system,
-                  child: Text('System'),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            children: [
+              // --- LIVE READING PREVIEW CARD ---
+              Text('PREVIEW', style: sectionHeaderStyle),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colorScheme.outlineVariant),
                 ),
-                DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
-                DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
-              ],
-              onChanged: (mode) {
-                if (mode != null) {
-                  ref.read(themeModeProvider.notifier).setThemeMode(mode);
-                }
-              },
-            ),
-          ),
-          Divider(color: outlineColor),
-
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Color Theme'),
-            subtitle: Text(
-              'Current: ${_formatColorThemeLabel(colorTheme).toUpperCase()}',
-            ),
-            trailing: DropdownButton<AppColorTheme>(
-              value: colorTheme,
-              underline: const SizedBox.shrink(),
-              items: AppColorTheme.values
-                  .map(
-                    (theme) => DropdownMenuItem(
-                      value: theme,
-                      child: Text(_formatColorThemeLabel(theme)),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (theme) {
-                if (theme != null) {
-                  ref.read(colorThemeProvider.notifier).setColorTheme(theme);
-                }
-              },
-            ),
-          ),
-          Divider(color: outlineColor),
-
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Typography Theme'),
-            subtitle: Text('Current: ${typoTheme.name.toUpperCase()}'),
-            trailing: DropdownButton<TypographyTheme>(
-              value: typoTheme,
-              underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(
-                  value: TypographyTheme.literature,
-                  child: Text('Literature'),
-                ),
-                DropdownMenuItem(
-                  value: TypographyTheme.space,
-                  child: Text('Space'),
-                ),
-                DropdownMenuItem(
-                  value: TypographyTheme.cozy,
-                  child: Text('Cozy'),
-                ),
-              ],
-              onChanged: (typo) {
-                if (typo != null) {
-                  ref
-                      .read(typographyThemeProvider.notifier)
-                      .setTypographyTheme(typo);
-                }
-              },
-            ),
-          ),
-
-          const SizedBox(height: 32),
-
-          // --- STORAGE & DATA SECTION ---
-          Text('STORAGE & DATA', style: sectionHeaderStyle),
-          const SizedBox(height: 12),
-
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Clear Article Cache'),
-            subtitle: Text('$cachedArticleCount cached articles stored locally'),
-            trailing: OutlinedButton(
-              onPressed: () => _clearCache(context, ref),
-              child: const Text('Clear Cache'),
-            ),
-          ),
-          Divider(color: outlineColor),
-
-          const SizedBox(height: 32),
-
-          // --- SUBSCRIPTIONS (OPML) SECTION ---
-          Text('SUBSCRIPTIONS (OPML)', style: sectionHeaderStyle),
-          const SizedBox(height: 12),
-
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Export Subscriptions'),
-            subtitle: const Text('Save your feeds as an OPML file'),
-            trailing: OutlinedButton(
-              onPressed: () async {
-                final success = await ref
-                    .read(libraryProvider.notifier)
-                    .exportOpml();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        success
-                            ? 'OPML exported successfully.'
-                            : 'Export cancelled or failed.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'BROADSHEET EDITION • ${colorTheme.label.toUpperCase()}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.primary,
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Calm mornings start with clear typography',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Thoughtful line spacing, gentle contrast, and generous '
+                      'margins keep long-form reading effortless from first '
+                      'headline to final paragraph.',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: textSize.fontSize,
+                        height: lineSpacing.height,
+                        letterSpacing: typoTheme.bodyLetterSpacing,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // --- APPEARANCE SECTION ---
+              Text('APPEARANCE', style: sectionHeaderStyle),
+              const SizedBox(height: 12),
+
+              // Theme Mode Segmented Control
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.brightness_auto_outlined, size: 16),
+                      label: Text('System'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined, size: 16),
+                      label: Text('Light'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined, size: 16),
+                      label: Text('Dark'),
+                    ),
+                  ],
+                  selected: {themeMode},
+                  onSelectionChanged: (selection) {
+                    ref
+                        .read(themeModeProvider.notifier)
+                        .setThemeMode(selection.first);
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              // Visual Color Theme Swatches
+              Text(
+                'Color Palette — ${colorTheme.label}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                colorTheme.mood,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final crossAxisCount = constraints.maxWidth >= 460 ? 3 : 2;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      mainAxisExtent: 74,
+                    ),
+                    itemCount: AppColorTheme.values.length,
+                    itemBuilder: (context, index) {
+                      final option = AppColorTheme.values[index];
+                      final scheme = AppTheme.getColorScheme(
+                        brightness,
+                        option,
+                      );
+                      final isSelected = option == colorTheme;
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => ref
+                            .read(colorThemeProvider.notifier)
+                            .setColorTheme(option),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : scheme.outlineVariant,
+                              width: isSelected ? 2 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: scheme.onSurface,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: scheme.surfaceContainerHighest,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: scheme.outlineVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.check_circle,
+                                      size: 16,
+                                      color: scheme.primary,
+                                    ),
+                                ],
+                              ),
+                              Text(
+                                option.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w600,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   );
-                }
-              },
-              child: const Text('Export'),
+                },
+              ),
+
+              const SizedBox(height: 24),
+
+              // Visual Typography Pairing Cards
+              Text(
+                'Typography',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final typo in TypographyTheme.values)
+                    _TypographyOptionCard(
+                      typo: typo,
+                      selected: typo == typoTheme,
+                      onTap: () => ref
+                          .read(typographyThemeProvider.notifier)
+                          .setTypographyTheme(typo),
+                    ),
+                ],
+              ),
+
+              const SizedBox(height: 28),
+
+              // --- READING COMFORT SECTION ---
+              Text('READING COMFORT', style: sectionHeaderStyle),
+              const SizedBox(height: 12),
+
+              Text(
+                'Article Text Size',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ReaderTextSize>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final size in ReaderTextSize.values)
+                      ButtonSegment(value: size, label: Text(size.label)),
+                  ],
+                  selected: {textSize},
+                  onSelectionChanged: (selection) {
+                    ref
+                        .read(readerTextSizeProvider.notifier)
+                        .setTextSize(selection.first);
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              Text(
+                'Line Spacing',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ReaderLineSpacing>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final spacing in ReaderLineSpacing.values)
+                      ButtonSegment(value: spacing, label: Text(spacing.label)),
+                  ],
+                  selected: {lineSpacing},
+                  onSelectionChanged: (selection) {
+                    ref
+                        .read(readerLineSpacingProvider.notifier)
+                        .setLineSpacing(selection.first);
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Soften bright images in Dark Mode'),
+                subtitle: const Text(
+                  'Gently dims article photos at night to reduce glare',
+                ),
+                value: dimImages,
+                onChanged: (value) {
+                  ref
+                      .read(dimImagesInDarkModeProvider.notifier)
+                      .setDimImages(value);
+                },
+              ),
+
+              const SizedBox(height: 28),
+
+              // --- STORAGE & DATA SECTION ---
+              Text('STORAGE & DATA', style: sectionHeaderStyle),
+              const SizedBox(height: 12),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Clear Article Cache'),
+                subtitle: Text(
+                  '$cachedArticleCount cached articles stored locally',
+                ),
+                trailing: OutlinedButton(
+                  onPressed: () => _clearCache(context, ref),
+                  child: const Text('Clear Cache'),
+                ),
+              ),
+              const Divider(),
+
+              const SizedBox(height: 24),
+
+              // --- SUBSCRIPTIONS (OPML) SECTION ---
+              Text('SUBSCRIPTIONS (OPML)', style: sectionHeaderStyle),
+              const SizedBox(height: 12),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Export Subscriptions'),
+                subtitle: const Text(
+                  'Save feeds, category order, and layouts as OPML',
+                ),
+                trailing: OutlinedButton(
+                  onPressed: () async {
+                    final success = await ref
+                        .read(libraryProvider.notifier)
+                        .exportOpml();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            success
+                                ? 'OPML exported successfully.'
+                                : 'Export cancelled or failed.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Export'),
+                ),
+              ),
+              const Divider(),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Import Subscriptions'),
+                subtitle: const Text(
+                  'Restore or add feeds from any OPML file',
+                ),
+                trailing: OutlinedButton(
+                  onPressed: () async {
+                    final count = await ref
+                        .read(libraryProvider.notifier)
+                        .importOpml();
+                    if (context.mounted) {
+                      final message = count > 0
+                          ? 'Successfully imported $count new feeds.'
+                          : (count == 0
+                                ? 'No new feeds imported.'
+                                : 'Import failed.');
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(message)));
+                    }
+                  },
+                  child: const Text('Import'),
+                ),
+              ),
+
+              const SizedBox(height: 28),
+
+              // --- ABOUT SECTION ---
+              Text('ABOUT', style: sectionHeaderStyle),
+              const SizedBox(height: 12),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Broadsheet'),
+                subtitle: Text('Version 1.0.0 • Offline-First RSS Reader'),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypographyOptionCard extends StatelessWidget {
+  final TypographyTheme typo;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TypographyOptionCard({
+    required this.typo,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        width: 196,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected
+              ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+              : colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? colorScheme.primary : colorScheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              typo.label,
+              style: TextStyle(
+                fontFamily: typo.headingFontFamily,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onSurface,
+              ),
             ),
-          ),
-          Divider(color: outlineColor),
-
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Import Subscriptions'),
-            subtitle: const Text('Restore or add feeds from an OPML file'),
-            trailing: OutlinedButton(
-              onPressed: () async {
-                final count = await ref
-                    .read(libraryProvider.notifier)
-                    .importOpml();
-                if (context.mounted) {
-                  final message = count > 0
-                      ? 'Successfully imported $count new feeds.'
-                      : (count == 0
-                            ? 'No new feeds imported.'
-                            : 'Import failed.');
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(message)));
-                }
-              },
-              child: const Text('Import'),
+            const SizedBox(height: 3),
+            Text(
+              typo.subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: typo.bodyFontFamily,
+                fontSize: 11.5,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
-
-          const SizedBox(height: 32),
-
-          // --- ABOUT SECTION ---
-          Text('ABOUT', style: sectionHeaderStyle),
-          const SizedBox(height: 12),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Broadsheet'),
-            subtitle: Text('Version 1.0.0 • Offline-First RSS Reader'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

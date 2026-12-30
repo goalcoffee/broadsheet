@@ -17,6 +17,7 @@ class ArticleNetworkImage extends StatefulWidget {
   final Widget? errorWidget;
   final VoidCallback? onError;
   final bool showLoadingIndicator;
+  final bool dimInDarkMode;
 
   const ArticleNetworkImage({
     super.key,
@@ -28,6 +29,7 @@ class ArticleNetworkImage extends StatefulWidget {
     this.errorWidget,
     this.onError,
     this.showLoadingIndicator = false,
+    this.dimInDarkMode = false,
   });
 
   @override
@@ -57,7 +59,8 @@ class _ArticleNetworkImageState extends State<ArticleNetworkImage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final double? targetLogicalWidth =
         widget.logicalCacheWidth ??
@@ -66,7 +69,7 @@ class _ArticleNetworkImageState extends State<ArticleNetworkImage> {
         ? (targetLogicalWidth * dpr).round().clamp(64, 1600)
         : null;
 
-    return Image.network(
+    Widget image = Image.network(
       widget.imageUrl,
       width: widget.width,
       height: widget.height,
@@ -105,5 +108,17 @@ class _ArticleNetworkImageState extends State<ArticleNetworkImage> {
         return const SizedBox.shrink();
       },
     );
+
+    if (widget.dimInDarkMode && theme.brightness == Brightness.dark) {
+      image = ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          Colors.black.withValues(alpha: 0.12),
+          BlendMode.darken,
+        ),
+        child: image,
+      );
+    }
+
+    return image;
   }
 }

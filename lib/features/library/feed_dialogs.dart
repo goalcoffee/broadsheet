@@ -104,9 +104,14 @@ class _FeedEditorDialogState extends ConsumerState<_FeedEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Dialog(
-      shape: const Border(),
-      constraints: const BoxConstraints(maxWidth: 720),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      constraints: const BoxConstraints(maxWidth: 640),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Padding(
         padding: const EdgeInsets.all(24.0),

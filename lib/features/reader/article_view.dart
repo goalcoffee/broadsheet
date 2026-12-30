@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html2md/html2md.dart' as html2md;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/widgets/article_network_image.dart';
 import '../../models/feed_item.dart';
+import '../library/library_provider.dart';
 import 'article_header.dart';
+import 'reader_markdown_style.dart';
 
-class ArticleView extends StatefulWidget {
+class ArticleView extends ConsumerStatefulWidget {
   final FeedItem article;
 
   const ArticleView({super.key, required this.article});
 
   @override
-  State<ArticleView> createState() => _ArticleViewState();
+  ConsumerState<ArticleView> createState() => _ArticleViewState();
 }
 
-class _ArticleViewState extends State<ArticleView> {
+class _ArticleViewState extends ConsumerState<ArticleView> {
   late String _markdownContent;
   bool _heroImageFailed = false;
 
@@ -51,13 +54,17 @@ class _ArticleViewState extends State<ArticleView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final typoTheme = ref.watch(typographyThemeProvider);
+    final textSize = ref.watch(readerTextSizeProvider);
+    final lineSpacing = ref.watch(readerLineSpacingProvider);
+    final dimImages = ref.watch(dimImagesInDarkModeProvider);
     final article = widget.article;
     final showHeroImage = article.imageUrl.isNotEmpty && !_heroImageFailed;
 
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24.0, 16.0, 24.0, 108.0),
+        padding: const EdgeInsets.fromLTRB(24.0, 20.0, 24.0, 108.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -66,12 +73,13 @@ class _ArticleViewState extends State<ArticleView> {
 
             if (showHeroImage) ...[
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: ArticleNetworkImage(
                   imageUrl: article.imageUrl,
                   fit: BoxFit.fitWidth,
                   width: double.infinity,
-                  logicalCacheWidth: 720,
+                  logicalCacheWidth: 650,
+                  dimInDarkMode: dimImages,
                   onError: () {
                     if (mounted && !_heroImageFailed) {
                       setState(() => _heroImageFailed = true);
@@ -91,23 +99,17 @@ class _ArticleViewState extends State<ArticleView> {
                   height: 1.5,
                 ),
               ),
-            const Divider(height: 48, thickness: 1),
+            const Divider(height: 44, thickness: 1),
 
             MarkdownBody(
               data: _markdownContent,
               selectable: true,
               onTapLink: (text, href, title) => _launchLink(href),
-              styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                p: theme.textTheme.bodyLarge?.copyWith(
-                  height: 1.7,
-                  letterSpacing: 0.3,
-                  fontSize: 16,
-                  color: colorScheme.onSurface,
-                ),
-                a: TextStyle(
-                  color: colorScheme.primary,
-                  decoration: TextDecoration.underline,
-                ),
+              styleSheet: buildReaderMarkdownStyleSheet(
+                theme,
+                typoTheme: typoTheme,
+                textSize: textSize,
+                lineSpacing: lineSpacing,
               ),
             ),
           ],

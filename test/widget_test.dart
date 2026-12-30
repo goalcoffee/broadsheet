@@ -1,4 +1,5 @@
 import 'package:broadsheet/core/custom_nav_rail.dart';
+import 'package:broadsheet/core/theme.dart';
 import 'package:broadsheet/features/feeds/feed_home_screen.dart';
 import 'package:broadsheet/features/layouts/broadsheet.dart';
 import 'package:broadsheet/features/layouts/gallery.dart';
@@ -8,6 +9,7 @@ import 'package:broadsheet/features/library/feed_parser_helper.dart';
 import 'package:broadsheet/features/library/library_provider.dart';
 import 'package:broadsheet/features/library/opml_helper.dart';
 import 'package:broadsheet/features/reader/article_header.dart';
+import 'package:broadsheet/features/reader/reader_markdown_style.dart';
 import 'package:broadsheet/models/feed_item.dart';
 import 'package:broadsheet/models/feed_source.dart';
 import 'package:broadsheet/services/article_extractor_service.dart';
@@ -536,6 +538,69 @@ void main() {
       expect(find.text('Headline hdr1'), findsOneWidget);
       expect(find.text('By Reporter'), findsOneWidget);
       expect(find.text('WEB READER'), findsOneWidget);
+    });
+  });
+
+  group('AppTheme & Reader typography', () {
+    double contrastRatio(Color a, Color b) {
+      final l1 = a.computeLuminance();
+      final l2 = b.computeLuminance();
+      final lighter = l1 > l2 ? l1 : l2;
+      final darker = l1 > l2 ? l2 : l1;
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    test('all 9 light and dark color schemes meet WCAG AA/AAA targets', () {
+      for (final colorTheme in AppColorTheme.values) {
+        for (final brightness in Brightness.values) {
+          final scheme = AppTheme.getColorScheme(brightness, colorTheme);
+          expect(
+            contrastRatio(scheme.surface, scheme.onSurface),
+            greaterThanOrEqualTo(10.0),
+            reason: '${colorTheme.name} ($brightness) onSurface contrast',
+          );
+          expect(
+            contrastRatio(scheme.surface, scheme.onSurfaceVariant),
+            greaterThanOrEqualTo(5.5),
+            reason: '${colorTheme.name} ($brightness) onSurfaceVariant contrast',
+          );
+          expect(
+            contrastRatio(scheme.surface, scheme.outline),
+            greaterThanOrEqualTo(4.5),
+            reason: '${colorTheme.name} ($brightness) outline contrast',
+          );
+          expect(
+            contrastRatio(scheme.surface, scheme.primary),
+            greaterThanOrEqualTo(5.0),
+            reason: '${colorTheme.name} ($brightness) primary contrast',
+          );
+        }
+      }
+    });
+
+    test('all 5 typography themes and reader sizing build cleanly', () {
+      for (final typo in TypographyTheme.values) {
+        final rawTheme = AppTheme.getTheme(
+          Brightness.light,
+          typo,
+          colorTheme: AppColorTheme.nordMist,
+        );
+        final theme = ThemeData.localize(
+          rawTheme,
+          rawTheme.typography.geometryThemeFor(ScriptCategory.englishLike),
+        );
+        expect(theme.textTheme.headlineMedium?.fontFamily, typo.headingFontFamily);
+        expect(theme.textTheme.bodyLarge?.fontFamily, typo.bodyFontFamily);
+
+        final mdStyle = buildReaderMarkdownStyleSheet(
+          theme,
+          typoTheme: typo,
+          textSize: ReaderTextSize.large,
+          lineSpacing: ReaderLineSpacing.relaxed,
+        );
+        expect(mdStyle.p?.fontSize, ReaderTextSize.large.fontSize);
+        expect(mdStyle.p?.height, ReaderLineSpacing.relaxed.height);
+      }
     });
   });
 }
