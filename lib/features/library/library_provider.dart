@@ -115,35 +115,12 @@ class LibraryNotifier extends Notifier<LibraryState> {
         ? Map<String, String>.from(savedLayouts)
         : <String, String>{};
 
-    final List<FeedSource> feeds;
-    if (feedsBox.isEmpty) {
-      feeds = [
-        FeedSource(
-          id: '1',
-          url: 'https://www.theguardian.com/world/rss',
-          title: 'The Guardian - World News',
-          category: 'World News',
-        ),
-        FeedSource(
-          id: '2',
-          url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
-          title: 'BBC News - World',
-          category: 'World News',
-        ),
-        FeedSource(
-          id: '3',
-          url: 'https://www.aljazeera.com/xml/rss/all.xml',
-          title: 'Al Jazeera',
-          category: 'World News',
-        ),
-      ];
-      feedsBox.putAll({for (final f in feeds) f.id: f.toJson()});
-    } else {
-      feeds = feedsBox.values
-          .whereType<Map>()
-          .map((e) => FeedSource.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
+    final List<FeedSource> feeds = feedsBox.isEmpty
+        ? const <FeedSource>[]
+        : feedsBox.values
+              .whereType<Map>()
+              .map((e) => FeedSource.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
 
     final normalized = _buildSyncedState(
       feeds: feeds,
@@ -274,6 +251,58 @@ class LibraryNotifier extends Notifier<LibraryState> {
     );
     state = nextState;
     await _saveSettings(nextState);
+  }
+
+  /// Adds multiple feeds in a single Hive write, deduplicating by normalized
+  /// URL and applying any [suggestedLayouts] to newly introduced categories.
+  Future<int> addFeedsBatch(
+    List<FeedSource> newFeeds, {
+    Map<String, String> suggestedLayouts = const {},
+  }) async {
+    if (newFeeds.isEmpty) return 0;
+
+    final existingUrls = state.feeds
+        .map((f) => normalizeUrl(f.url).toLowerCase())
+        .toSet();
+    final existingIds = state.feeds.map((f) => f.id).toSet();
+    final feedsToAdd = <FeedSource>[];
+    final entriesToPut = <String, Map<String, dynamic>>{};
+    final baseTimestamp = DateTime.now().millisecondsSinceEpoch;
+
+    for (int i = 0; i < newFeeds.length; i++) {
+      final candidate = newFeeds[i];
+      final normalizedUrl = normalizeUrl(candidate.url).toLowerCase();
+      if (normalizedUrl.isEmpty || !existingUrls.add(normalizedUrl)) {
+        continue;
+      }
+      final resolvedId =
+          candidate.id.isNotEmpty && existingIds.add(candidate.id)
+          ? candidate.id
+          : '${baseTimestamp}_$i';
+      final feed = candidate.copyWith(id: resolvedId);
+      feedsToAdd.add(feed);
+      entriesToPut[feed.id] = feed.toJson();
+    }
+
+    if (feedsToAdd.isEmpty) return 0;
+
+    await StorageBoxes.feeds.putAll(entriesToPut);
+
+    final nextLayouts = Map<String, String>.from(state.categoryLayouts);
+    for (final entry in suggestedLayouts.entries) {
+      if (OpmlHelper.validLayouts.contains(entry.value)) {
+        nextLayouts.putIfAbsent(entry.key, () => entry.value);
+      }
+    }
+
+    final nextState = _buildSyncedState(
+      feeds: [...state.feeds, ...feedsToAdd],
+      order: state.categoryOrder,
+      layouts: nextLayouts,
+    );
+    state = nextState;
+    await _saveSettings(nextState);
+    return feedsToAdd.length;
   }
 
   /// Restores a previously deleted [feed] (used for Undo in LibraryScreen).
@@ -603,6 +632,7 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
   }
 
   List<FeedItem> _loadFromCache(List<FeedSource> activeFeeds) {
+    if (activeFeeds.isEmpty) return const [];
     final articleBox = StorageBoxes.articles;
     final activeUrls = activeFeeds.map((f) => f.url).toSet();
     final feedByUrl = {for (final f in activeFeeds) f.url: f};
@@ -1384,4 +1414,32 @@ class PrecacheImagesNotifier extends Notifier<bool> {
 final precacheImagesForOfflineProvider =
     NotifierProvider<PrecacheImagesNotifier, bool>(
       PrecacheImagesNotifier.new,
+    );
+
+// --- First-Run Onboarding Completion Provider ---
+class OnboardingCompletedNotifier extends Notifier<bool> {
+  static const String settingsKey = 'onboarding_completed';
+
+  @override
+  bool build() {
+    final saved = StorageBoxes.settings.get(settingsKey);
+    if (saved is bool) return saved;
+    // Existing installs that already have subscriptions skip onboarding.
+    return StorageBoxes.feeds.isNotEmpty;
+  }
+
+  Future<void> completeOnboarding() async {
+    state = true;
+    await StorageBoxes.settings.put(settingsKey, true);
+  }
+
+  Future<void> resetOnboarding() async {
+    state = false;
+    await StorageBoxes.settings.put(settingsKey, false);
+  }
+}
+
+final onboardingCompletedProvider =
+    NotifierProvider<OnboardingCompletedNotifier, bool>(
+      OnboardingCompletedNotifier.new,
     );

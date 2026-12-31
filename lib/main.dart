@@ -12,6 +12,7 @@ import 'core/theme.dart';
 import 'features/feeds/feed_home_screen.dart';
 import 'features/library/library_provider.dart';
 import 'features/library/library_screen.dart';
+import 'features/onboarding/onboarding_screen.dart';
 import 'services/storage_boxes.dart';
 
 // ==========================================
@@ -110,6 +111,7 @@ class RssReaderApp extends ConsumerWidget {
     final currentTypography = ref.watch(typographyThemeProvider);
     final currentColorTheme = ref.watch(colorThemeProvider);
     final currentThemeMode = ref.watch(themeModeProvider);
+    final onboardingCompleted = ref.watch(onboardingCompletedProvider);
 
     return MaterialApp(
       title: 'Broadsheet',
@@ -142,7 +144,9 @@ class RssReaderApp extends ConsumerWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const MainLayoutScreen(),
+      home: onboardingCompleted
+          ? const MainLayoutScreen()
+          : const OnboardingScreen(),
     );
   }
 }

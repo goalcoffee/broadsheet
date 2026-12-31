@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/feed_source.dart';
+import '../onboarding/onboarding_screen.dart';
 import 'feed_dialogs.dart';
 import 'library_provider.dart';
 
@@ -71,8 +72,67 @@ class LibraryScreen extends ConsumerWidget {
         ),
         Expanded(
           child: feeds.isEmpty
-              ? const Center(
-                  child: Text('Library is empty. Tap + to add a feed.'),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.rss_feed_outlined,
+                            size: 40,
+                            color: colorScheme.outline,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Your library is empty',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Add an RSS or Atom feed URL, pick from open starter feeds, or import an OPML file.',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 20),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () => showAddFeedDialog(context),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text('Add feed'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const OnboardingScreen(
+                                        isFirstRun: false,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.explore_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Starter feeds'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 )
               : Align(
                   alignment: Alignment.topCenter,

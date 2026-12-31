@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 import '../../models/feed_item.dart';
 import '../layouts/dynamic_article_layout.dart';
 import '../layouts/layout_capacity_helper.dart';
+import '../library/feed_dialogs.dart';
 import '../library/library_provider.dart';
+import '../onboarding/onboarding_screen.dart';
 import 'category_feed_screen.dart';
 
 class FeedHomeScreen extends ConsumerWidget {
@@ -165,16 +167,13 @@ class FeedHomeScreen extends ConsumerWidget {
                         : null,
                   ),
                   if (articles.isEmpty)
-                    const SliverFillRemaining(
+                    SliverFillRemaining(
                       hasScrollBody: false,
-                      child: Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24.0),
-                          child: Text(
-                            'No articles found. Add RSS feeds in the Library tab.',
-                            textAlign: TextAlign.center,
-                          ),
+                      child: _EmptyEditionPlaceholder(
+                        hasFeeds: ref.watch(
+                          libraryProvider.select((s) => s.feeds.isNotEmpty),
                         ),
+                        onRefresh: () => _handleRefresh(context, ref),
                       ),
                     )
                   else
@@ -268,6 +267,92 @@ class _EditionCategorySection extends ConsumerWidget {
         DynamicArticleLayout(categoryArticles: categoryArticles),
         const SizedBox(height: 36),
       ],
+    );
+  }
+}
+
+class _EmptyEditionPlaceholder extends StatelessWidget {
+  final bool hasFeeds;
+  final VoidCallback onRefresh;
+
+  const _EmptyEditionPlaceholder({
+    required this.hasFeeds,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                hasFeeds ? Icons.article_outlined : Icons.rss_feed_outlined,
+                size: 42,
+                color: colorScheme.outline,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                hasFeeds ? 'No articles yet' : 'Your edition is ready',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hasFeeds
+                    ? 'Pull to refresh or tap below to fetch the latest stories from your feeds.'
+                    : 'Add your favorite RSS feeds or choose from open starter feeds to build your first edition.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              if (hasFeeds)
+                OutlinedButton.icon(
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Refresh feeds'),
+                )
+              else
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => showAddFeedDialog(context),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add feed'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const OnboardingScreen(isFirstRun: false),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.explore_outlined, size: 18),
+                      label: const Text('Starter feeds'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
