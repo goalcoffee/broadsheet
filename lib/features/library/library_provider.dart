@@ -1083,7 +1083,7 @@ class ArticlesNotifier extends AsyncNotifier<List<FeedItem>> {
           client,
           article.link,
           directTimeout: const Duration(seconds: 8),
-          proxyTimeout: const Duration(seconds: 10),
+          allowWebViewFallback: false,
         );
         if (result.hasContent) {
           updatedItems[article.id] = article.copyWith(

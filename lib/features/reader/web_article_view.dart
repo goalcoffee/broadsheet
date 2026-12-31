@@ -86,7 +86,21 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
     }
   }
 
-  Future<void> _openInBrowser() async {
+  Future<void> _openInAppBrowser() async {
+    final url = _validUrl;
+    if (url == null) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.inAppBrowserView,
+    );
+    if (!launched && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _openInExternalBrowser() async {
     final url = _validUrl;
     if (url == null) return;
     final uri = Uri.tryParse(url);
@@ -138,16 +152,22 @@ class _WebArticleViewState extends ConsumerState<WebArticleView> {
                         alignment: WrapAlignment.center,
                         children: [
                           if (_validUrl != null)
+                            ElevatedButton.icon(
+                              onPressed: _openInAppBrowser,
+                              icon: const Icon(Icons.web, size: 18),
+                              label: const Text('Open in In-App Browser'),
+                            ),
+                          if (_validUrl != null)
                             OutlinedButton.icon(
                               onPressed: _fetchWebArticle,
                               icon: const Icon(Icons.refresh, size: 18),
                               label: const Text('Retry'),
                             ),
                           if (_validUrl != null)
-                            ElevatedButton.icon(
-                              onPressed: _openInBrowser,
-                              icon: const Icon(Icons.open_in_browser, size: 18),
-                              label: const Text('Open in External Browser'),
+                            TextButton.icon(
+                              onPressed: _openInExternalBrowser,
+                              icon: const Icon(Icons.open_in_new, size: 18),
+                              label: const Text('External Browser'),
                             ),
                         ],
                       ),
