@@ -1,6 +1,6 @@
 # Broadsheet — Google Play Store Listing & Console Guide
 
-Ready-to-paste copy, asset checks, and Play Console form answers for publishing **Broadsheet** (`io.github.jordhewson.broadsheet`).
+Ready-to-paste copy, asset checks, and Play Console form answers for publishing **Broadsheet** (`io.github.goalcoffee.broadsheet`).
 
 ---
 
@@ -83,22 +83,22 @@ Initial release of Broadsheet:
 
 Use these exact values when completing the Play Console setup forms:
 
-- **Application ID:** `io.github.jordhewson.broadsheet`
+- **Application ID:** `io.github.goalcoffee.broadsheet`
 - **Category:** `News & Magazines` *(or `Books & Reference` / `Productivity` if you prefer not to market as a news app—if using `News & Magazines`, complete the News declaration below)*
 - **Public Developer Email:** `goalcoffee.dev@gmail.com`
-- **Website:** `https://jordhewson.github.io/broadsheet/`
-- **Privacy Policy URL:** `https://jordhewson.github.io/broadsheet/privacy.html`
-- **Support / Contact URL (use the same URL in News declaration as in-app):** `https://jordhewson.github.io/broadsheet/support.html`
+- **Website:** `https://goalcoffee.github.io/broadsheet/`
+- **Privacy Policy URL:** `https://goalcoffee.github.io/broadsheet/privacy.html`
+- **Support / Contact URL (use the same URL in News declaration as in-app):** `https://goalcoffee.github.io/broadsheet/support.html`
 
 ### App Content Declarations Cheat Sheet
 | Declaration | Answer |
 | :--- | :--- |
-| **Privacy policy** | `https://jordhewson.github.io/broadsheet/privacy.html` |
+| **Privacy policy** | `https://goalcoffee.github.io/broadsheet/privacy.html` |
 | **App access** | All functionality is available without special access (no login required). |
 | **Ads** | No, my app does not contain ads. |
 | **Content rating (IARC)** | Complete questionnaire honestly (note that users can subscribe to external RSS feeds from the open web). |
 | **Target audience & content** | Select **13–15, 16–17, and 18 and over** (or **18 and over**). Do **not** select under-13. |
-| **News & Magazines apps** | Declare **Yes** if listed in News & Magazines. Use `https://jordhewson.github.io/broadsheet/support.html` as the contact URL (matches the in-app *Settings → Support & Contact* link). |
+| **News & Magazines apps** | Declare **Yes** if listed in News & Magazines. Use `https://goalcoffee.github.io/broadsheet/support.html` as the contact URL (matches the in-app *Settings → Support & Contact* link). |
 | **Data safety** | **Does your app collect or share any of the required user data types?** → **No.** |
 | **Advertising ID** | **No** (Broadsheet does not use Advertising ID). |
 | **Government / Financial / Health** | **No** for all. |

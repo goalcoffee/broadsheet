@@ -1,4 +1,4 @@
-package io.github.jordhewson.broadsheet
+package io.github.goalcoffee.broadsheet
 
 import android.annotation.SuppressLint
 import android.content.Context

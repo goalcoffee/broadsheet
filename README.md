@@ -55,7 +55,7 @@ flutter test
 
 ## Building for Android Production
 
-Broadsheet is configured for both **Google Play (`.aab`)** and **direct `.apk`** distribution with R8 code shrinking, resource shrinking, and `key.properties`-based release signing (`applicationId`: `io.github.jordhewson.broadsheet`).
+Broadsheet is configured for both **Google Play (`.aab`)** and **direct `.apk`** distribution with R8 code shrinking, resource shrinking, and `key.properties`-based release signing (`applicationId`: `io.github.goalcoffee.broadsheet`).
 
 1. **Create an upload keystore locally** (keep your `.jks` file and passwords private—never commit them):
    ```bash

@@ -22,7 +22,7 @@ class OpmlHelper {
   /// attributes while reading standard `text`, `title`, `type`, `xmlUrl`, and
   /// `htmlUrl` attributes.
   static const String broadsheetNamespace =
-      'https://github.com/jordhewson/broadsheet/opml';
+      'https://github.com/goalcoffee/broadsheet/opml';
 
   static const Set<String> validLayouts = {
     'Broadsheet',

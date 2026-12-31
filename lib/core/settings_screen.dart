@@ -25,9 +25,9 @@ class SettingsScreen extends ConsumerWidget {
 
   static const String supportEmail = 'goalcoffee.dev@gmail.com';
   static const String supportUrl =
-      'https://jordhewson.github.io/broadsheet/support.html';
+      'https://goalcoffee.github.io/broadsheet/support.html';
   static const String privacyPolicyUrl =
-      'https://jordhewson.github.io/broadsheet/privacy.html';
+      'https://goalcoffee.github.io/broadsheet/privacy.html';
 
   Future<void> _openExternalUri(
     BuildContext context,

@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "io.github.jordhewson.broadsheet"
+    namespace = "io.github.goalcoffee.broadsheet"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.jordhewson.broadsheet"
+        applicationId = "io.github.goalcoffee.broadsheet"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode

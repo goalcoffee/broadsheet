@@ -25,7 +25,7 @@ class HeadlessWebViewResult {
 /// bundled `assets/js/Readability.js` with zero third-party proxy servers.
 class HeadlessWebViewExtractor {
   static const MethodChannel _channel = MethodChannel(
-    'io.github.jordhewson.broadsheet/reader_extractor',
+    'io.github.goalcoffee.broadsheet/reader_extractor',
   );
 
   static String? _cachedReadabilityScript;

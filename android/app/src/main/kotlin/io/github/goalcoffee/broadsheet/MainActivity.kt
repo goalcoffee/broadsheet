@@ -1,4 +1,4 @@
-package io.github.jordhewson.broadsheet
+package io.github.goalcoffee.broadsheet
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -7,7 +7,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val READER_CHANNEL =
-            "io.github.jordhewson.broadsheet/reader_extractor"
+            "io.github.goalcoffee.broadsheet/reader_extractor"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
