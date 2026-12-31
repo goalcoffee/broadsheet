@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../features/library/library_provider.dart';
 import '../services/image_cache_service.dart';
@@ -21,6 +22,36 @@ final appVersionProvider = FutureProvider<String>((ref) async {
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  static const String supportEmail = 'goalcoffee.dev@gmail.com';
+  static const String supportUrl =
+      'https://jordhewson.github.io/broadsheet/support.html';
+  static const String privacyPolicyUrl =
+      'https://jordhewson.github.io/broadsheet/privacy.html';
+
+  Future<void> _openExternalUri(
+    BuildContext context,
+    Uri uri, {
+    required String errorMessage,
+  }) async {
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorMessage)));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorMessage)));
+      }
+    }
+  }
 
   Future<void> _clearCache(BuildContext context, WidgetRef ref) async {
     final colorScheme = Theme.of(context).colorScheme;
@@ -562,6 +593,82 @@ class SettingsScreen extends ConsumerWidget {
                       const Divider(),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
+                        title: const Text('Support & Contact'),
+                        subtitle: const Text(supportEmail),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Support & Contact'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Questions, bug reports, or feedback? Contact the developer directly:',
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SelectableText(
+                                    supportEmail,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SelectableText(
+                                    supportUrl,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(dialogContext);
+                                    _openExternalUri(
+                                      context,
+                                      Uri.parse(supportUrl),
+                                      errorMessage:
+                                          'Could not open support page.',
+                                    );
+                                  },
+                                  child: const Text('Support Page'),
+                                ),
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(dialogContext);
+                                    _openExternalUri(
+                                      context,
+                                      Uri(
+                                        scheme: 'mailto',
+                                        path: supportEmail,
+                                        queryParameters: const {
+                                          'subject': 'Broadsheet Support',
+                                        },
+                                      ),
+                                      errorMessage:
+                                          'No email app found. Contact $supportEmail',
+                                    );
+                                  },
+                                  child: const Text('Email Support'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
                         title: const Text('Privacy & Local Storage'),
                         subtitle: const Text(
                           'No accounts, no tracking, subscriptions stored on-device',
@@ -570,19 +677,31 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () {
                           showDialog<void>(
                             context: context,
-                            builder: (context) => AlertDialog(
+                            builder: (dialogContext) => AlertDialog(
                               title: const Text('Privacy & Local Storage'),
                               content: const Text(
                                 'Broadsheet requires no account and collects no '
                                 'analytics, advertising identifiers, or personal data.\n\n'
                                 'Your feed subscriptions, reading preferences, cached '
                                 'articles, and offline images are stored locally on your '
-                                'device. Network requests are only made to fetch the RSS/Atom '
-                                'feeds and articles you choose to read.',
+                                'device. Network requests are only made directly to '
+                                'fetch the RSS/Atom feeds and articles you choose to read.',
                               ),
                               actions: [
                                 TextButton(
-                                  onPressed: () => Navigator.pop(context),
+                                  onPressed: () {
+                                    Navigator.pop(dialogContext);
+                                    _openExternalUri(
+                                      context,
+                                      Uri.parse(privacyPolicyUrl),
+                                      errorMessage:
+                                          'Could not open Privacy Policy.',
+                                    );
+                                  },
+                                  child: const Text('Privacy Policy'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
                                   child: const Text('OK'),
                                 ),
                               ],

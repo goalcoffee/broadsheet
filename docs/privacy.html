@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Broadsheet</title>
+  <meta name="description" content="Privacy Policy for Broadsheet, an offline-first RSS and Atom reader for Android." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="masthead">
+      <p class="kicker">Broadsheet &middot; Privacy Policy</p>
+      <h1>Privacy Policy</h1>
+      <p class="subtitle">Effective Date: December 31, 2026</p>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="support.html">Support &amp; Contact</a>
+      </nav>
+    </header>
+
+    <section class="card">
+      <h2>Summary</h2>
+      <p>
+        <strong>Broadsheet does not collect, store, sell, or share any personal data.</strong> There are no user accounts, no analytics SDKs, no crash-reporting trackers, no advertising identifiers, and no developer-operated backend servers.
+      </p>
+    </section>
+
+    <section>
+      <h2>1. Data Stored Locally on Your Device</h2>
+      <p>
+        All app data is stored locally on your device using on-device storage:
+      </p>
+      <ul>
+        <li>Your RSS and Atom feed subscriptions, categories, layout choices, and reading preferences.</li>
+        <li>Cached feed entries, locally extracted reader text, and cached article images for offline reading.</li>
+      </ul>
+      <p>
+        You can clear cached articles and images at any time inside Broadsheet via <em>Settings &rarr; Clear Offline Cache</em>, export or back up your subscriptions as an OPML file, or delete all local data by uninstalling the app.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. Direct Network Requests &amp; On-Device Article Extraction</h2>
+      <p>
+        Broadsheet makes network connections only when syncing or opening the RSS/Atom feeds, article URLs, and article images you choose to subscribe to or read:
+      </p>
+      <ul>
+        <li>Requests go directly from your device to the publisher or website hosting each feed or article—never through a Broadsheet server or third-party extraction proxy.</li>
+        <li>Web Reader extraction runs 100% on your device (including an ephemeral, locked-down headless WebView fallback that blocks third-party subresources when a page requires client-side rendering).</li>
+        <li>When you fetch a feed or open a webpage, the destination publisher's server receives standard HTTP connection metadata (such as your IP address and User-Agent header) governed by that publisher's own privacy policy.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>3. Device Backups &amp; Permissions</h2>
+      <ul>
+        <li><strong>Permissions:</strong> Broadsheet requests only standard internet access (<code>INTERNET</code>) to fetch your feeds and articles. OPML import and export use the Android system file picker so Broadsheet does not request broad storage permissions.</li>
+        <li><strong>Android Auto Backup:</strong> If enabled in your Android device settings, Android Auto Backup may preserve your feed subscription list and reading preferences in your personal Google Drive backup while excluding cached articles and images.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Third-Party Services &amp; Tracking</h2>
+      <p>
+        Broadsheet contains no ads, no analytics libraries, no behavioral tracking, and does not access the Android Advertising ID.
+      </p>
+    </section>
+
+    <section>
+      <h2>5. Children's Privacy</h2>
+      <p>
+        Broadsheet does not knowingly collect personal information from anyone, including children under 13. Because users can subscribe to arbitrary public feeds from the open web, Broadsheet is intended for general audiences aged 13 and older.
+      </p>
+    </section>
+
+    <section>
+      <h2>6. Changes to This Policy</h2>
+      <p>
+        If Broadsheet's privacy practices ever change, this page will be updated with a revised effective date prior to those changes taking effect.
+      </p>
+    </section>
+
+    <section>
+      <h2>7. Contact</h2>
+      <p>
+        If you have any questions about this Privacy Policy, please contact the developer:
+      </p>
+      <p>
+        <a class="email-link" href="mailto:goalcoffee.dev@gmail.com">goalcoffee.dev@gmail.com</a>
+      </p>
+      <p class="meta">
+        Support page: <a href="https://jordhewson.github.io/broadsheet/support.html">https://jordhewson.github.io/broadsheet/support.html</a>
+      </p>
+    </section>
+
+    <footer>
+      <p>
+        Broadsheet &middot; <a href="index.html">Home</a> &middot; <a href="support.html">Support &amp; Contact</a>
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
