@@ -17,7 +17,7 @@ Broadsheet
 Offline-first RSS & Atom reader with newspaper & magazine layouts. No tracking.
 ```
 
-### Full Description *(~1,990 / 4,000 characters)*
+### Full Description *(1,894 / 4,000 characters)*
 ```text
 Broadsheet is a calm, offline-first RSS and Atom reader designed for people who love great typography and want complete control over how they read.
 
@@ -49,7 +49,7 @@ OFFLINE-FIRST & PRIVATE BY DESIGN
 • Zero accounts, zero analytics, zero ad SDKs—Broadsheet connects only to the feeds and articles you choose to read
 ```
 
-### Release Notes — v1.0.0 *(262 / 500 characters)*
+### Release Notes — v1.0.0 *(260 / 500 characters)*
 ```text
 Initial release of Broadsheet:
 • Per-category Broadsheet, Magazine, Gallery, and List layouts
@@ -64,8 +64,8 @@ Initial release of Broadsheet:
 
 | Asset | File / Spec | Status |
 | :--- | :--- | :--- |
-| **App Icon** | `store_listing/play_store_icon_512.png` (`512 × 512 px`, 32-bit RGBA PNG, < 1 MB) | Ready |
-| **Feature Graphic** | `store_listing/feature_graphic_1024x500.png` (`1024 × 500 px`, 24-bit RGB PNG, no alpha) | Ready |
+| **App Icon** | `store_listing/play_store_icon_512.png` (`512 × 512 px`, 32-bit RGBA PNG, 47 KB) | Ready |
+| **Feature Graphic** | `store_listing/feature_graphic_1024x500.png` (`1024 × 500 px`, 24-bit RGB PNG, no alpha, 54 KB) | Ready |
 | **Phone Screenshots** | Capture 4–8 screenshots (`1080 × 1920 px`, PNG/JPG, no alpha) on your phone using the open starter feeds | Capture on device |
 | **Tablet Screenshots** *(optional, recommended)* | Capture 2–4 landscape screenshots on a tablet/emulator to showcase the collapsible nav rail & multi-column spreads | Optional |
 
@@ -84,9 +84,11 @@ Initial release of Broadsheet:
 Use these exact values when completing the Play Console setup forms:
 
 - **Application ID:** `io.github.goalcoffee.broadsheet`
+- **Version:** `1.0.0` (`versionCode: 1`, `targetSdk: 36`)
 - **Category:** `News & Magazines` *(or `Books & Reference` / `Productivity` if you prefer not to market as a news app—if using `News & Magazines`, complete the News declaration below)*
 - **Public Developer Email:** `goalcoffee.dev@gmail.com`
 - **Website:** `https://goalcoffee.github.io/broadsheet/`
+- **Source Repository:** `https://github.com/goalcoffee/broadsheet`
 - **Privacy Policy URL:** `https://goalcoffee.github.io/broadsheet/privacy.html`
 - **Support / Contact URL (use the same URL in News declaration as in-app):** `https://goalcoffee.github.io/broadsheet/support.html`
 
@@ -96,6 +98,7 @@ Use these exact values when completing the Play Console setup forms:
 | **Privacy policy** | `https://goalcoffee.github.io/broadsheet/privacy.html` |
 | **App access** | All functionality is available without special access (no login required). |
 | **Ads** | No, my app does not contain ads. |
+| **Permissions** | Only `INTERNET` is declared (OPML import/export uses the system file picker—no broad storage permissions). |
 | **Content rating (IARC)** | Complete questionnaire honestly (note that users can subscribe to external RSS feeds from the open web). |
 | **Target audience & content** | Select **13–15, 16–17, and 18 and over** (or **18 and over**). Do **not** select under-13. |
 | **News & Magazines apps** | Declare **Yes** if listed in News & Magazines. Use `https://goalcoffee.github.io/broadsheet/support.html` as the contact URL (matches the in-app *Settings → Support & Contact* link). |
